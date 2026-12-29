@@ -164,9 +164,7 @@ public actor OgmiosClient: Loggable {
     // MARK: - Properties
 
     nonisolated private let transport: JSONRPCTransport
-    nonisolated private var session: URLSession {
-        return URLSession(configuration: self.configuration)
-    }
+    nonisolated private let session: URLSession
 
     private var httpConnection: (any HTTPConnectable)?
     private var webSocketConnection: (any WebSocketConnectable)?
@@ -190,6 +188,10 @@ public actor OgmiosClient: Loggable {
     nonisolated private let configuration: URLSessionConfiguration
 
     nonisolated internal let logger: Logger
+
+    /// Held by the mempool helpers. The server has one mempool snapshot per connection, so
+    /// two helpers running at once would read and release each other's.
+    nonisolated fileprivate let mempoolLock = AsyncLock()
     
     /// Access to chain synchronization protocols
     /// 
@@ -357,7 +359,8 @@ public actor OgmiosClient: Loggable {
     ///   
     /// - Throws: 
     ///   - `OgmiosError.connectionError`: If the connection to the server fails
-    ///   - `OgmiosError.invalidFormat`: If the server URL cannot be constructed
+    ///   - `OgmiosError.invalidFormat`: If the server URL cannot be constructed, or the
+    ///     configuration allows no TLS version from 1.2 up for a WebSocket
     ///   
     /// ## Examples
     /// 
@@ -416,20 +419,20 @@ public actor OgmiosClient: Loggable {
         self.httpOnly = httpOnly
         self.rpcVersion = rpcVersion
         
-        if self.httpOnly {
-            self.transport = self.secure ?
-                .https(URL(string: "https://\(host):\(port)/\(path)")!) :
-                .http(URL(string: "http://\(host):\(port)/\(path)")!)
-        } else {
-            self.transport = self.secure ?
-                .wss(URL(string: "wss://\(host):\(port)/\(path)")!) :
-                .ws(URL(string: "ws://\(host):\(port)/\(path)")!)
+        let scheme = (httpOnly ? "http" : "ws") + (secure ? "s" : "")
+        let url = try Endpoint.url(scheme: scheme, host: host, port: port, path: path)
+        self.transport = switch (httpOnly, secure) {
+        case (true, true): .https(url)
+        case (true, false): .http(url)
+        case (false, true): .wss(url)
+        case (false, false): .ws(url)
         }
         
         self.configuration = configuration
+        self.session = URLSession(configuration: configuration)
         
+        // Where the log goes is for the application to choose, with `LoggingSystem.bootstrap`.
         self.logger = Logger(label: "com.swift-ogmios")
-        setupLogging()
         
         try await connect(
             httpConnection: httpConnection,
@@ -521,6 +524,10 @@ public actor OgmiosClient: Loggable {
     /// This method is called automatically during initialization but can be used to reconnect
     /// if the connection is lost. The connection type is determined by the transport configuration
     /// set during initialization.
+    ///
+    /// A lost WebSocket is not opened again by itself. The server forgets the chain-sync position
+    /// and the acquired mempool with the connection, so call
+    /// `chainSync.findIntersection` again after reconnecting, before the next `nextBlock`.
     /// 
     /// - Parameters:
     ///   - httpConnection: Custom HTTP connection implementation for dependency injection. Optional.
@@ -545,7 +552,8 @@ public actor OgmiosClient: Loggable {
 
         switch transport {
             case .ws(let url), .wss(let url):
-                self.webSocketConnection = webSocketConnection ?? WebSocketConnection(url: url)
+                self.webSocketConnection = try webSocketConnection
+                    ?? WebSocketConnection(url: url, options: WebSocketOptions(configuration))
             case .http(let url), .https(let url):
                 self.httpConnection = httpConnection ?? HTTPConnection(url: url, session: session)
         }
@@ -593,10 +601,12 @@ public actor OgmiosClient: Loggable {
     /// - Returns: Raw response data from the server
     /// 
     /// - Throws:
-    ///   - `OgmiosError.httpError`: For HTTP transport errors
-    ///   - `OgmiosError.websocketError`: For WebSocket transport errors
+    ///   - `OgmiosError.httpError` or `OgmiosError.websocketError`: If the client is disconnected
+    ///   - `OgmiosError.connectionError`: If the HTTP server fails the request without an answer to it
+    ///   - `OgmiosError.timeoutError`: If no reply comes in time over a WebSocket. The server may
+    ///     still have acted on the request.
+    ///   - ``WebSocketConnectionError``: If the WebSocket fails
     ///   - `OgmiosError.encodingError`: If the request cannot be serialized
-    ///   - `OgmiosError.connectionError`: If no connection is established
     ///   
     /// ## Example
     /// ```swift
@@ -647,7 +657,7 @@ public actor OgmiosClient: Loggable {
     /// 
     /// do {
     ///     let health = try await client.getServerHealth()
-    ///     print("Server is healthy: \(health.status)")
+    ///     print("Connection to the node: \(health.connectionStatus)")
     /// } catch {
     ///     print("Health check failed: \(error)")
     /// }
@@ -663,15 +673,7 @@ public actor OgmiosClient: Loggable {
     /// - <doc:ErrorHandling>
     /// - <doc:AdvancedUsage>
     public func getServerHealth(httpConnection: (any HTTPConnectable)? = nil) async throws -> Health {
-        let healthCheckURL: URL
-        switch transport {
-            case .http(let url), .https(let url):
-                healthCheckURL = url.appending(path: "health")
-            case .ws(let url):
-                healthCheckURL = URL(string: url.absoluteString.replacingOccurrences(of: "ws", with: "http"))!.appendingPathComponent("health")
-            case .wss(let url):
-                healthCheckURL = URL(string: url.absoluteString.replacingOccurrences(of: "wss", with: "https"))!.appendingPathComponent("health")
-        }
+        let healthCheckURL = try Endpoint.health(of: transport.url)
         
         // Prefer an explicitly supplied connection, then the one this client is already
         // using, and only fall back to a throwaway connection when neither exists — which
@@ -686,7 +688,11 @@ public actor OgmiosClient: Loggable {
             ?? HTTPConnection(url: healthCheckURL, session: session)
         let responseData = try await connection.get(url: healthCheckURL)
         
-        return try JSONDecoder().decode(Health.self, from: responseData)
+        do {
+            return try JSONDecoder().decode(Health.self, from: responseData)
+        } catch {
+            throw OgmiosError.decodingError("The server's health cannot be read: \(error)")
+        }
     }
 }
 
@@ -1031,12 +1037,18 @@ extension OgmiosClient {
         /// and collects all transactions in a single operation. It's equivalent to manually
         /// acquiring the mempool, iterating through all transactions, and releasing it.
         /// 
+        /// Helpers of one client run one after another, because the server has a single mempool
+        /// snapshot per connection. Do not use ``acquireMempool``, ``nextTransaction`` or
+        /// ``releaseMempool`` on the same client while a helper runs.
+        /// 
         /// - Returns: An array of all transactions currently in the mempool
         /// 
         /// - Throws:
         ///   - `OgmiosError.websocketError`: If using HTTP-only client (WebSocket required)
         ///   - `OgmiosError.responseError`: If the server returns an error
-        ///   - `OgmiosError.connectionError`: If the connection is lost during operation
+        ///   - `OgmiosError.invalidResponse`: If the server lists more transactions than it says
+        ///     it has, or lists one twice
+        ///   - ``WebSocketConnectionError``: If the connection is lost during operation
         ///   
         /// ## Example
         /// ```swift
@@ -1057,22 +1069,61 @@ extension OgmiosClient {
         /// - ``releaseMempool``
         /// - <doc:MempoolMonitoring>
         public func getMempoolTransactions() async throws -> [NextTransactionResult] {
-            let _ = try await acquireMempool.execute()
-            
-            var transactions: [NextTransactionResult] = []
-            while true {
-                let response = try await nextTransaction.execute(
-                    id: JSONRPCId.generateNextNanoId()
-                )
-                
-                if case .noMoreTransactions = response.result.transaction {
-                    break
-                } else {
-                    transactions.append(response.result.transaction)
+            try await withMempool {
+                let count = try await sizeOfMempool.execute().result.transactions.count
+                guard count <= Self.maximumTransactions else {
+                    throw OgmiosError.invalidResponse("The server says its mempool has \(count) transactions")
+                }
+                var transactions: [NextTransactionResult] = []
+                var seen: Set<NextTransactionResult> = []
+                while true {
+                    try Task.checkCancellation()
+                    let next = try await nextTransaction.execute(
+                        id: JSONRPCId.generateNextNanoId()
+                    ).result.transaction
+                    if case .noMoreTransactions = next { return transactions }
+                    guard transactions.count < count, seen.insert(next).inserted else {
+                        throw OgmiosError.invalidResponse(
+                            "The server listed more transactions than the \(count) in its mempool, or one twice")
+                    }
+                    transactions.append(next)
                 }
             }
-            let _ = try await releaseMempool.execute()
-            return transactions
+        }
+
+        /// Far more than a node's mempool holds.
+        private static let maximumTransactions = 100_000
+
+        /// Runs `body` with the mempool acquired, and releases the mempool on every way out.
+        private func withMempool<Result: Sendable>(
+            _ body: () async throws -> Result
+        ) async throws -> Result {
+            try await client.mempoolLock.lock()
+            do {
+                _ = try await acquireMempool.execute()
+                let result = try await body()
+                await release().value
+                return result
+            } catch {
+                // Not waited for, so that a deadline or a cancellation takes effect at once.
+                _ = release()
+                throw error
+            }
+        }
+
+        /// Releases the mempool and then the lock, in a task of its own because the current
+        /// one may be cancelled.
+        private func release() -> Task<Void, Never> {
+            Task {
+                do {
+                    _ = try await withDeadline(.now + .seconds(10), "The mempool was not released in time") {
+                        try await releaseMempool.execute()
+                    }
+                } catch {
+                    client.logger.debug("Releasing the mempool failed: \(error)")
+                }
+                client.mempoolLock.unlock()
+            }
         }
         
         /// Waits for the mempool to become empty within the specified timeout.
@@ -1081,13 +1132,14 @@ extension OgmiosClient {
         /// or the timeout is reached. It's useful for testing scenarios or applications that
         /// need to wait for all pending transactions to be processed.
         /// 
-        /// - Parameter timeoutSeconds: Maximum time to wait for empty mempool. Defaults to 60 seconds.
+        /// - Parameter timeoutSeconds: Maximum time to wait for empty mempool, with the time the
+        ///   server takes to answer. Defaults to 60 seconds.
         /// 
         /// - Throws:
         ///   - `OgmiosError.timeoutError`: If the mempool doesn't empty within the timeout
         ///   - `OgmiosError.websocketError`: If using HTTP-only client (WebSocket required)
         ///   - `OgmiosError.responseError`: If the server returns an error
-        ///   - `OgmiosError.connectionError`: If the connection is lost during operation
+        ///   - ``WebSocketConnectionError``: If the connection is lost during operation
         ///   
         /// ## Example
         /// ```swift
@@ -1114,23 +1166,20 @@ extension OgmiosClient {
         /// - ``sizeOfMempool``
         /// - <doc:MempoolMonitoring>
         public func waitForEmptyMempool(timeoutSeconds: TimeInterval = 60.0) async throws {
-            let startTime = Date().timeIntervalSince1970
-            while true {
-                let _ = try await acquireMempool.execute()
-                
-                let response = try await nextTransaction.execute(
-                    id: JSONRPCId.generateNextNanoId()
-                )
-                
-                if case .noMoreTransactions = response.result.transaction {
-                    break
+            // A `Duration` cannot be made from an infinite or huge number.
+            let limit = timeoutSeconds > 0 ? min(timeoutSeconds, 1e9) : 0
+            try await withDeadline(
+                .now + .seconds(limit), "Mempool did not empty within the timeout period"
+            ) {
+                while true {
+                    let isEmpty = try await withMempool {
+                        let next = try await nextTransaction.execute(id: JSONRPCId.generateNextNanoId())
+                        if case .noMoreTransactions = next.result.transaction { return true }
+                        return false
+                    }
+                    if isEmpty { return }
+                    try await Task.sleep(for: .seconds(1))
                 }
-                
-                if Date().timeIntervalSince1970 - startTime > timeoutSeconds {
-                    throw OgmiosError.timeoutError("Mempool did not empty within the timeout period")
-                }
-                
-                try await Task.sleep(nanoseconds: 1_000_000_000) // Sleep for 1 second
             }
         }
     }

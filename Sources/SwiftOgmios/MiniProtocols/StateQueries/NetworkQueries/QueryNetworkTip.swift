@@ -60,26 +60,6 @@ public struct QueryNetworkTip {
     }
     
     private func process(data: Data) async throws -> Response {
-        let responseJSON = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        
-        guard let responseJSON = responseJSON else {
-            throw OgmiosError.invalidResponse("Response is not a valid JSON object")
-        }
-        
-        guard let method = responseJSON["method"] as? String,
-              method == QueryNetworkTip.method else {
-            throw OgmiosError.invalidMethodError("Incorrect method for \(QueryNetworkTip.method) response: \(responseJSON["method"] ?? "nil")")
-        }
-        
-        if let error = responseJSON["error"] as? [String: Any],
-           let _ = error["code"] as? Int {
-            throw OgmiosError
-                .responseError("Ogmios returned an unknown response: \(responseJSON)")
-        }
-        
-        let response = try Response.fromJSONData(data)
-        client.logResponse(response: response)
-        
-        return response
+        try client.decodeReply(Response.self, to: QueryNetworkTip.method, from: data)
     }
 }

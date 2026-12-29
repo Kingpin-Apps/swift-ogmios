@@ -217,7 +217,7 @@ struct HelloOgmios {
             // Check server health
             let health = try await client.getServerHealth()
             print("🏥 Server status: \(health.connectionStatus)")
-            print("   Network: \(health.network)")
+            print("   Network: \(health.network ?? "unknown")")
             print("   Version: \(health.version)")
             
         } catch {

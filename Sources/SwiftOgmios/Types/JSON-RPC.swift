@@ -8,7 +8,7 @@ public protocol JSONSerializable: Codable, Equatable, Hashable, CustomDebugStrin
 
 extension JSONSerializable {
     public static func fromJSONData(_ data: Data) throws -> Self {
-        return try JSONDecoder().decode(Self.self, from: data)
+        return try JSONDecoder().decode(Self.self, from: JSONText.markingFreeFormValues(in: data))
     }
     
     public static func fromJSONString(_ jsonString: String) throws -> Self {
@@ -33,7 +33,8 @@ extension JSONSerializable {
     }
     
     public var debugDescription: String {
-        (try? toJSONString()) ?? String(describing: self)
+        // Not `String(describing: self)`, which would ask for this description again.
+        (try? toJSONString()) ?? "\(Self.self) that cannot be written as JSON"
     }
     
     public var description: String {

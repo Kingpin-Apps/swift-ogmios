@@ -72,6 +72,10 @@ public struct StakePool: JSONSerializable {
 }
 
 /// Network relay information for stake pools
+///
+/// Ogmios sends one form for a relay named by a host name, with or without a port. It does
+/// not say whether a name without a port is that of one host or of an SRV record for several,
+/// so both read as ``singleHostName(_:)``, there with no port.
 public enum Relay: JSONSerializable {
     case singleHostAddr(SingleHostAddr)
     case singleHostName(SingleHostName)
@@ -112,10 +116,10 @@ public enum Relay: JSONSerializable {
         let type = try container.decode(String.self, forKey: .type)
         
         switch type {
-        case "singleHostAddr":
+        case "ipAddress", "singleHostAddr":
             let relay = try SingleHostAddr(from: decoder)
             self = .singleHostAddr(relay)
-        case "singleHostName":
+        case "hostname", "singleHostName":
             let relay = try SingleHostName(from: decoder)
             self = .singleHostName(relay)
         case "multiHostName":
@@ -136,13 +140,13 @@ public enum Relay: JSONSerializable {
         
         switch self {
         case .singleHostAddr(let relay):
-            try container.encode("singleHostAddr", forKey: .type)
+            try container.encode("ipAddress", forKey: .type)
             try relay.encode(to: encoder)
         case .singleHostName(let relay):
-            try container.encode("singleHostName", forKey: .type)
+            try container.encode("hostname", forKey: .type)
             try relay.encode(to: encoder)
         case .multiHostName(let relay):
-            try container.encode("multiHostName", forKey: .type)
+            try container.encode("hostname", forKey: .type)
             try relay.encode(to: encoder)
         }
     }

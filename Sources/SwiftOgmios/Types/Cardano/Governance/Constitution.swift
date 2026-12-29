@@ -28,7 +28,8 @@ public enum ConstitutionalCommitteeDelegate: JSONSerializable {
     
     public struct Resigned: JSONSerializable {
         public var status: String = "resigned"
-        public let metadata: Anchor
+        /// `nil` when the member gave no reason.
+        public let metadata: Anchor?
     }
     
     public struct None: JSONSerializable {
@@ -62,7 +63,7 @@ public enum ConstitutionalCommitteeDelegate: JSONSerializable {
     }
 }
 
-public enum ConstitutionalCommitteeMemberChangeStatus: JSONSerializable {
+public enum ConstitutionalCommitteeMemberChangeStatus: String, JSONSerializable {
     case toBeEnacted
     case toBeRemoved
     case expiring

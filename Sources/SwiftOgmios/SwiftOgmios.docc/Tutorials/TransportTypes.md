@@ -74,7 +74,6 @@ print("Secure tip query: \(tipResponse.result)")
 ```swift path=null start=null
 class OptimizedHTTPClient {
     private let client: OgmiosClient
-    private let session: URLSession
     
     init(host: String, port: Int, secure: Bool = true) async throws {
         // Configure optimized URLSession
@@ -82,14 +81,7 @@ class OptimizedHTTPClient {
         config.httpMaximumConnectionsPerHost = 6
         config.timeoutIntervalForRequest = 30
         config.timeoutIntervalForResource = 300
-        config.requestCachePolicy = .useProtocolCachePolicy
         
-        // Enable HTTP/2 and connection reuse
-        config.httpShouldUsePipelining = true
-        config.urlCache = URLCache(memoryCapacity: 4 * 1024 * 1024, // 4MB
-                                   diskCapacity: 20 * 1024 * 1024)    // 20MB
-        
-        self.session = URLSession(configuration: config)
         self.client = try await OgmiosClient(
             host: host,
             port: port,
@@ -145,7 +137,8 @@ let tipResponse = try await wsClient.ledgerStateQuery.tip.execute()
 print("Epoch: \(epochResponse.result)")
 print("Tip: \(tipResponse.result.slot)")
 
-// Remember to clean up when done (handled automatically by deinit)
+// Close the connection when done; it is not closed when the client goes out of scope
+await wsClient.disconnect()
 ```
 
 ### WSS for Production
@@ -163,6 +156,22 @@ let wssClient = try await OgmiosClient(
 ```
 
 ### WebSocket Connection Management
+
+The connection opens with the first request. Several requests can wait for their replies at the
+same time, and each gets the reply that carries its id.
+
+- A reply must come within 60 seconds, or the configuration's `timeoutIntervalForRequest`.
+  `nextBlock` and `acquireMempool` have no limit, because the server answers them only when
+  something new happens.
+- The client asks a quiet server for a sign of life every 60 seconds, and closes the connection
+  when none comes. You need no heartbeat of your own for that.
+- A message over 64 MiB closes the connection.
+- **A lost connection is not opened again by itself.** Every later request fails until you call
+  ``OgmiosClient/connect(httpConnection:webSocketConnection:)``. The server forgets the
+  chain-sync position and the acquired mempool with the connection, so call `findIntersection`
+  again before the next `nextBlock`.
+
+An example of a manager that reconnects:
 
 ```swift path=null start=null
 actor WebSocketManager {
@@ -208,6 +217,7 @@ actor WebSocketManager {
     
     func disconnect() {
         heartbeatTask?.cancel()
+        if let client { Task { await client.disconnect() } }
         client = nil
         print("WebSocket disconnected")
     }
@@ -275,7 +285,8 @@ actor WebSocketManager {
     
     private func shouldReconnectOnError(_ error: Error) -> Bool {
         switch error {
-        case OgmiosError.websocketError(_),
+        case is WebSocketConnectionError,
+             OgmiosError.websocketError(_),
              OgmiosError.httpError(_):
             return true
         default:
@@ -310,61 +321,50 @@ print("Current epoch: \(epoch.result)")
 
 ### TLS Configuration
 
-```swift path=null start=null
-class SecureTransportClient {
-    static func createSecureClient(
-        host: String,
-        port: Int,
-        certificatePinning: Bool = false
-    ) async throws -> OgmiosClient {
-        
-        let config = URLSessionConfiguration.default
-        
-        // Enhanced security settings
-        config.tlsMinimumSupportedProtocolVersion = .TLSv12
-        config.tlsMaximumSupportedProtocolVersion = .TLSv13
-        
-        if certificatePinning {
-            // Implement certificate pinning for enhanced security
-            config.urlSessionDidReceiveChallenge = { session, challenge in
-                return await handleCertificateChallenge(challenge)
-            }
-        }
-        
-        // Disable insecure connections
-        config.httpShouldUsePipelining = false
-        config.httpCookieAcceptPolicy = .never
-        
-        return try await OgmiosClient(
-            host: host,
-            port: port,
-            secure: true, // Always use TLS in production
-            httpOnly: false,
-            configuration: config
-        )
-    }
-    
-    private static func handleCertificateChallenge(
-        _ challenge: URLAuthenticationChallenge
-    ) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
-        
-        // Implement certificate pinning logic
-        guard let serverTrust = challenge.protectionSpace.serverTrust else {
-            return (.cancelAuthenticationChallenge, nil)
-        }
-        
-        // Validate certificate against pinned certificates
-        // This is a simplified example - implement proper certificate validation
-        let credential = URLCredential(trust: serverTrust)
-        return (.useCredential, credential)
-    }
-}
+Pass `secure: true` for every server that is not on your own machine or network. The server's
+certificate is checked against the system's trusted authorities, for HTTPS and for WSS.
 
-// Usage
-let secureClient = try await SecureTransportClient.createSecureClient(
+```swift path=null start=null
+let config = URLSessionConfiguration.default
+config.tlsMinimumSupportedProtocolVersion = .TLSv13   // WSS needs at least 1.2
+
+let client = try await OgmiosClient(
     host: "production-ogmios.example.com",
     port: 443,
-    certificatePinning: true
+    secure: true,
+    configuration: config
+)
+```
+
+A configuration whose highest TLS version is below 1.2 is refused for WSS with
+`OgmiosError.invalidFormat`. Certificate pinning is not supported. An application that needs it
+can pass its own ``HTTPConnectable`` or ``WebSocketConnectable``.
+
+### What a WebSocket Takes From the Configuration
+
+A WebSocket does not run on `URLSession`. Of the `URLSessionConfiguration` it uses only:
+
+| Setting | Effect on a WebSocket |
+|---------|-----------------------|
+| `httpAdditionalHeaders` | Sent with the request that opens the WebSocket |
+| `timeoutIntervalForRequest` | Limit for opening the connection, and for each reply |
+| `tlsMinimumSupportedProtocolVersion`, `tlsMaximumSupportedProtocolVersion` | As for HTTPS, from TLS 1.2 up (Apple platforms) |
+
+Everything else is ignored, **including proxy settings**: a WebSocket connects to the server
+directly. ``WebSocketOptions`` has the settings that `URLSessionConfiguration` lacks:
+
+```swift path=null start=null
+var options = WebSocketOptions()
+options.headers = ["Authorization": "Bearer \(apiKey)"]
+options.pingInterval = .seconds(20)
+options.maximumMessageSize = 256 << 20   // for very large answers; 64 MiB by default
+
+let url = URL(string: "wss://production-ogmios.example.com")!
+let client = try await OgmiosClient(
+    host: "production-ogmios.example.com",
+    port: 443,
+    secure: true,
+    webSocketConnection: WebSocketConnection(url: url, options: options)
 )
 ```
 
@@ -826,7 +826,7 @@ TransportBenchmark.printBenchmarkResults(results)
 
 1. **Use for Simple Queries**: One-off requests and periodic updates
 2. **Enable Connection Reuse**: Configure URLSession for connection pooling
-3. **Implement Caching**: Use URLCache for appropriate responses
+3. **Cache in Your App**: Every request is a POST, so `URLCache` never stores a response
 4. **Handle Timeouts**: Set reasonable timeout values
 5. **Batch Concurrent Requests**: Use async/await for parallel queries
 6. **Mobile Optimization**: Prefer HTTP for background operations
@@ -834,7 +834,7 @@ TransportBenchmark.printBenchmarkResults(results)
 ### WebSocket Best Practices
 
 1. **Use for Real-Time Data**: Chain sync, mempool monitoring, live updates
-2. **Implement Heartbeat**: Regular ping/pong to detect connection issues
+2. **Keep the Ping On**: `pingInterval` finds a server that went silent
 3. **Handle Reconnection**: Automatic reconnection with exponential backoff
 4. **Monitor Connection Health**: Track connection state and quality
 5. **Graceful Degradation**: Fall back to HTTP when WebSocket fails
@@ -843,8 +843,8 @@ TransportBenchmark.printBenchmarkResults(results)
 ### Security Best Practices
 
 1. **Always Use TLS in Production**: HTTPS/WSS for encrypted communication
-2. **Implement Certificate Pinning**: For enhanced security in sensitive applications
-3. **Validate Server Identity**: Proper certificate validation
+2. **Leave Certificate Validation On**: It is the default; never accept a server's certificate unchecked
+3. **Mind Proxies**: A WebSocket does not use the configuration's proxy settings
 4. **Use Authentication**: API keys or tokens when required
 5. **Monitor for Security Issues**: Log and alert on authentication failures
 6. **Regular Security Updates**: Keep dependencies and certificates updated

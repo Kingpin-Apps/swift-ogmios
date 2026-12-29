@@ -79,32 +79,7 @@ public struct QueryNetworkGenesisConfiguration {
     }
     
     private func process(data: Data) async throws -> Response {
-        let responseJSON = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        
-        guard let responseJSON = responseJSON else {
-            throw OgmiosError.invalidResponse("Response is not a valid JSON object")
-        }
-        
-        guard let method = responseJSON["method"] as? String,
-              method == QueryNetworkGenesisConfiguration.method else {
-            throw OgmiosError.invalidMethodError("Incorrect method for \(QueryNetworkGenesisConfiguration.method) response: \(responseJSON["method"] ?? "nil")")
-        }
-        
-        if let error = responseJSON["error"] as? [String: Any],
-           let _ = error["code"] as? Int {
-            
-            let response = try QueryNetworkInvalidGenesis.fromJSONData(data)
-            client.logResponseError(response: response)
-            throw OgmiosError
-                .responseError(
-                    "Ogmios returned an error: \(String(describing: response.error.message))"
-                )
-        }
-        
-        let response = try Response.fromJSONData(data)
-        client.logResponse(response: response)
-        
-        return response
+        try client.decodeReply(Response.self, to: QueryNetworkGenesisConfiguration.method, from: data)
     }
 }
 

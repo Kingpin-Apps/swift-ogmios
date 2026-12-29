@@ -193,14 +193,9 @@ func testOutputValueRejectsOutOfRangeAmounts(_ testCase: RejectedValueCase) {
     #expect(data.computedTotalCollateral.ada.lovelace == -250_000)
 }
 
-@Test func testMintValueMismatchKeepsBurnedQuantities() throws {
-    let json = """
-    {"mintedValue":{"ada":{"lovelace":0},"\(policyId)":{"4d494e":-10}},
-     "expectedValue":{"ada":{"lovelace":0},"\(policyId)":{"4d494e":-9}}}
-    """
-    let data = try decode(SubmitTransactionFailureMintValueMismatch.MintValueMismatchData.self, json)
-    #expect(data.mintedValue.assets?[policyId]?["4d494e"] == -10)
-    #expect(data.expectedValue.assets?[policyId]?["4d494e"] == -9)
+@Test func testSignedValueKeepsBurnedQuantities() throws {
+    let value = try decode(SignedValue.self, #"{"ada":{"lovelace":0},"\#(policyId)":{"4d494e":-10}}"#)
+    #expect(value.assets?[policyId]?["4d494e"] == -10)
 }
 
 // MARK: - Other integer ledger values

@@ -13,16 +13,36 @@ SwiftOgmios defines several error categories to help you handle different failur
 ### OgmiosError Types
 
 ```swift path=null start=null
-public enum OgmiosError: LocalizedError, Sendable {
-    case httpError(String)
-    case websocketError(String) 
-    case responseError(String)
-    case invalidResponse(String)
-    case timeoutError(String)
-    case invalidFormat(String)
-    case invalidMethodError(String)
+public enum OgmiosError: Error {
+    case connectionError(String?)   // The HTTP server failed the request without an answer to it
+    case httpError(String?)         // The client is disconnected, or needs a WebSocket
+    case websocketError(String?)    // The client is disconnected, or needs a WebSocket
+    case responseError(String?)     // Ogmios answered with an error
+    case invalidResponse(String?)   // The answer does not fit the request
+    case decodingError(String?)     // The answer can't be read
+    case encodingError(String?)     // The request can't be written
+    case timeoutError(String?)      // No answer in time
+    case invalidFormat(String?)     // An address, id or configuration is not valid
+    // ...
+}
+
+public enum WebSocketConnectionError: Error {
+    case connectionError            // The WebSocket could not be opened
+    case disconnected               // The connection was lost
+    case closed                     // The connection was closed by this client
+    case messageTooLarge            // A message was over the size limit
+    // ...
 }
 ```
+
+> Important: After ``WebSocketConnectionError/disconnected``,
+> ``WebSocketConnectionError/closed``, ``WebSocketConnectionError/messageTooLarge`` or a
+> timeout, the server may already have acted on the request. When that request was
+> `submitTransaction`, look for the transaction on chain or in the mempool before you build
+> another one.
+
+A `responseError` starts with the server's error code, as in
+`Ogmios returned an error: 3117 The transaction contains unknown UTxO references`.
 
 #### Transport Errors
 
@@ -40,9 +60,11 @@ do {
 ```swift path=null start=null
 do {
     let response = try await client.chainSync.nextBlock.execute()
-} catch OgmiosError.websocketError(let message) {
-    print("WebSocket error: \(message)")
-    // Handle: reconnect, fallback to HTTP, notify user of connection loss
+} catch let error as WebSocketConnectionError {
+    print("WebSocket failed: \(error)")
+    // The connection is not opened again by itself, and the server forgot the position
+    try await client.connect()
+    _ = try await client.chainSync.findIntersection.execute(params: .init(points: lastKnownPoints))
 }
 ```
 
@@ -55,7 +77,7 @@ do {
 } catch OgmiosError.responseError(let message) {
     print("Server error: \(message)")
     // Parse error code for specific handling
-    if message.contains("2001") {
+    if message?.contains("2001") == true {
         print("Era mismatch - query not available in current era")
     }
 }
@@ -78,7 +100,7 @@ do {
 do {
     try await client.mempoolMonitor.waitForEmptyMempool(timeoutSeconds: 30.0)
 } catch OgmiosError.timeoutError(let message) {
-    print("Operation timed out: \(message)")
+    print("Operation timed out: \(message ?? "")")
     // Handle: extend timeout, cancel operation, notify user
 }
 ```
@@ -112,7 +134,7 @@ Ogmios follows JSON-RPC 2.0 specification and returns specific error codes:
 extension OgmiosError {
     var errorCode: Int? {
         switch self {
-        case .responseError(let message):
+        case .responseError(let message?):
             // Extract error code from message
             let codeRegex = try! NSRegularExpression(pattern: #"(\d{4})"#)
             let range = NSRange(message.startIndex..<message.endIndex, in: message)
@@ -129,7 +151,7 @@ extension OgmiosError {
     
     var isRetryable: Bool {
         switch self {
-        case .httpError(_), .websocketError(_):
+        case .connectionError(_), .httpError(_), .websocketError(_):
             return true // Network errors are typically retryable
         case .responseError(let message):
             // Some response errors are retryable
@@ -145,6 +167,10 @@ extension OgmiosError {
 ```
 
 ## Retry Strategies
+
+Retry queries only. A `submitTransaction` that timed out or lost its connection may have been
+accepted, so look for the transaction first. The patterns below retry `OgmiosError`; for a
+WebSocket client, handle `WebSocketConnectionError` as well, with a `connect()` before the retry.
 
 ### Basic Retry Pattern
 
@@ -644,7 +670,7 @@ class ErrorHandlingTests: XCTestCase {
             _ = try await client.ledgerStateQuery.epoch.execute()
             XCTFail("Expected error")
         } catch OgmiosError.httpError(let message) {
-            XCTAssertTrue(message.contains("Connection refused"))
+            XCTAssertTrue(message?.contains("Connection refused") == true)
         }
     }
     
@@ -688,7 +714,7 @@ class ErrorHandlingTests: XCTestCase {
             }
             XCTFail("Circuit should be open")
         } catch OgmiosError.responseError(let message) {
-            XCTAssertTrue(message.contains("Circuit breaker is open"))
+            XCTAssertTrue(message?.contains("Circuit breaker is open") == true)
         }
     }
 }

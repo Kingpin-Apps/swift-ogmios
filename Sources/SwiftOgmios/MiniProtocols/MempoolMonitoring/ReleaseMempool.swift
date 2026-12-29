@@ -71,38 +71,6 @@ public struct ReleaseMempool {
     }
     
     private func process(data: Data) async throws -> Response {
-        let responseJSON = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        
-        guard let responseJSON = responseJSON else {
-            throw OgmiosError.invalidResponse("Response is not a valid JSON object")
-        }
-        
-        guard let method = responseJSON["method"] as? String,
-              method == ReleaseMempool.method else {
-            throw OgmiosError.invalidMethodError("Incorrect method for \(ReleaseMempool.method) response: \(responseJSON["method"] ?? "nil")")
-        }
-        
-        if let error = responseJSON["error"] as? [String: Any],
-           let code = error["code"] as? Int {
-            
-            let response: any JSONRPCResponseError
-            if code == 4000 {
-                response = try MustAcquireMempoolFirst.fromJSONData(data)
-            } else {
-                throw OgmiosError
-                    .responseError("Ogmios returned an unknown error code: \(code)")
-            }
-            
-            client.logResponseError(response: response)
-            throw OgmiosError
-                .responseError(
-                    "Ogmios returned an error: \(String(describing: response.error.message))"
-                )
-        }
-        
-        let response = try Response.fromJSONData(data)
-        client.logResponse(response: response)
-        
-        return response
+        try client.decodeReply(Response.self, to: ReleaseMempool.method, from: data)
     }
 }

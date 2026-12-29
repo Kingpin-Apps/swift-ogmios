@@ -44,14 +44,64 @@ The following SubmitTransactionFailure error codes are handled:
 - **3122**: `SubmitTransactionFailureTransactionFeeTooSmall` - Insufficient transaction fee
 - **3123**: `SubmitTransactionFailureValueNotConserved` - Input/output value mismatch
 
+### Other Ledger Errors
+- **3120**: `SubmitTransactionFailureValueTooLarge` - Value Too Large
+- **3124**: `SubmitTransactionFailureNetworkMismatch` - Network Mismatch
+- **3125**: `SubmitTransactionFailureInsufficientlyFundedOutputs` - Insufficiently Funded Outputs
+- **3126**: `SubmitTransactionFailureBootstrapAttributesTooLarge` - Bootstrap Attributes Too Large
+- **3127**: `SubmitTransactionFailureMintingOrBurningAda` - Minting Or Burning Ada
+- **3128**: `SubmitTransactionFailureInsufficientCollateral` - Insufficient Collateral
+- **3129**: `SubmitTransactionFailureCollateralLockedByScript` - Collateral Locked By Script
+- **3130**: `SubmitTransactionFailureUnforeseeableSlot` - Unforeseeable Slot
+- **3131**: `SubmitTransactionFailureTooManyCollateralInputs` - Too Many Collateral Inputs
+- **3132**: `SubmitTransactionFailureMissingCollateralInputs` - Missing Collateral Inputs
+- **3133**: `SubmitTransactionFailureNonAdaCollateral` - Non Ada Collateral
+- **3134**: `SubmitTransactionFailureExecutionUnitsTooLarge` - Execution Units Too Large
+- **3135**: `SubmitTransactionFailureTotalCollateralMismatch` - Total Collateral Mismatch
+- **3136**: `SubmitTransactionFailureSpendsMismatch` - Spends Mismatch
+- **3137**: `SubmitTransactionFailureUnauthorizedVotes` - Unauthorized Votes
+- **3138**: `SubmitTransactionFailureUnknownGovernanceProposals` - Unknown Governance Proposals
+- **3139**: `SubmitTransactionFailureInvalidProtocolParametersUpdate` - Invalid Protocol Parameters Update
+- **3140**: `SubmitTransactionFailureUnknownStakePool` - Unknown Stake Pool
+- **3141**: `SubmitTransactionFailureIncompleteWithdrawals` - Incomplete Withdrawals
+- **3142**: `SubmitTransactionFailureRetirementTooLate` - Retirement Too Late
+- **3143**: `SubmitTransactionFailureStakePoolCostTooLow` - Stake Pool Cost Too Low
+- **3144**: `SubmitTransactionFailureMetadataHashTooLarge` - Metadata Hash Too Large
+- **3145**: `SubmitTransactionFailureCredentialAlreadyRegistered` - Credential Already Registered
+- **3146**: `SubmitTransactionFailureUnknownCredential` - Unknown Credential
+- **3147**: `SubmitTransactionFailureNonEmptyRewardAccount` - Non Empty Reward Account
+- **3148**: `SubmitTransactionFailureInvalidGenesisDelegation` - Invalid Genesis Delegation
+- **3149**: `SubmitTransactionFailureInvalidMIRTransfer` - Invalid MIRTransfer
+- **3150**: `SubmitTransactionFailureForbiddenWithdrawal` - Forbidden Withdrawal
+- **3151**: `SubmitTransactionFailureCredentialDepositMismatch` - Credential Deposit Mismatch
+- **3152**: `SubmitTransactionFailureDRepAlreadyRegistered` - DRep Already Registered
+- **3153**: `SubmitTransactionFailureDRepNotRegistered` - DRep Not Registered
+- **3154**: `SubmitTransactionFailureUnknownConstitutionalCommitteeMember` - Unknown Constitutional Committee Member
+- **3155**: `SubmitTransactionFailureGovernanceProposalDepositMismatch` - Governance Proposal Deposit Mismatch
+- **3156**: `SubmitTransactionFailureConflictingCommitteeUpdate` - Conflicting Committee Update
+- **3157**: `SubmitTransactionFailureInvalidCommitteeUpdate` - Invalid Committee Update
+- **3158**: `SubmitTransactionFailureTreasuryWithdrawalMismatch` - Treasury Withdrawal Mismatch
+- **3159**: `SubmitTransactionFailureInvalidOrMissingPreviousProposals` - Invalid Or Missing Previous Proposals
+- **3160**: `SubmitTransactionFailureVotingOnExpiredActions` - Voting On Expired Actions
+- **3162**: `SubmitTransactionFailureInvalidHardForkVersionBump` - Invalid Hard Fork Version Bump
+- **3163**: `SubmitTransactionFailureConstitutionGuardrailsHashMismatch` - Constitution Guardrails Hash Mismatch
+- **3164**: `SubmitTransactionFailureConflictingInputsAndReferences` - Conflicting Inputs And References
+- **3165**: `SubmitTransactionFailureUnauthorizedGovernanceAction` - Unauthorized Governance Action
+- **3166**: `SubmitTransactionFailureReferenceScriptsTooLarge` - Reference Scripts Too Large
+- **3167**: `SubmitTransactionFailureUnknownVoters` - Unknown Voters
+- **3168**: `SubmitTransactionFailureEmptyTreasuryWithdrawal` - Empty Treasury Withdrawal
+
 ### Execution and System Errors
 - **3161**: `SubmitTransactionFailureExecutionBudgetOutOfBounds` - Plutus execution budget exceeded
 - **3997**: `SubmitTransactionFailureUnexpectedMempoolError` - Custom mempool rejection
 - **3998**: `SubmitTransactionFailureUnrecognizedCertificateType` - Invalid certificate type
 
+A code that is not listed gives the same error, without a typed payload.
+
 ## Usage
 
-When calling `SubmitTransaction.execute()`, any error response will be properly decoded into the corresponding typed `SubmitTransactionError<T>` where `T` is the specific failure type:
+`SubmitTransaction.execute()` throws every answer that is an error as
+`OgmiosError.responseError`, with the code and the message Ogmios sent:
 
 ```swift
 do {
@@ -60,14 +110,11 @@ do {
         params: params
     )
     // Success - transaction submitted
+} catch OgmiosError.responseError(let message) {
+    print("Transaction refused: \(message ?? "")")
 } catch {
-    if let ogmiosError = error as? OgmiosError {
-        // The error will contain detailed information about the specific failure
-        print("Transaction failed: \(ogmiosError.localizedDescription)")
-    }
+    // The connection failed or no reply came in time. The transaction may
+    // have been accepted: look for it before building another one.
+    print("Outcome unknown: \(error)")
 }
 ```
-
-## Implementation Details
-
-The `createSubmitTransactionErrorResponse` method uses a switch statement to map error codes to their corresponding failure types, ensuring type-safe error handling while maintaining the flexibility of the generic `SubmitTransactionError<T>` structure.

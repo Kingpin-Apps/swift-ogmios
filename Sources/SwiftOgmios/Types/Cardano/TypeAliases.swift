@@ -55,12 +55,34 @@ public struct Metadata: Codable, Sendable, Equatable, Hashable {
 public struct MetadataLabel: Codable, Sendable, Equatable, Hashable {
     /// CBOR-encoded metadata
     public let cbor: String?
-    /// JSON representation if possible (as string for now, can be parsed later)
+    /// The metadatum as JSON text: `42`, `"text"` with its quotes, `{"msg":["hello"]}`.
+    ///
+    /// Kept as text because anybody can put metadata on chain that is nested too deeply to
+    /// decode, and so that its integers stay exact.
     public let json: String?
     
     public init(cbor: String? = nil, json: String? = nil) {
         self.cbor = cbor
         self.json = json
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        cbor = try container.decodeIfPresent(String.self, forKey: .cbor)
+        json = container.contains(.json)
+            ? try JSONText.decode(from: container.superDecoder(forKey: .json)) : nil
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(cbor, forKey: .cbor)
+        if let json {
+            try JSONText.encode(json, to: container.superEncoder(forKey: .json))
+        }
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case cbor, json
     }
 }
 
@@ -80,6 +102,12 @@ public struct Redeemer: Codable, Sendable, Equatable, Hashable {
         self.validator = validator
         self.datum = datum
         self.executionUnits = executionUnits
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case validator
+        case datum = "redeemer"
+        case executionUnits
     }
 }
 
@@ -101,12 +129,67 @@ public enum Certificate: Codable, Sendable, Equatable, Hashable {
     case delegateRepresentativeRegistration(DelegateRepresentativeRegistration)
     case delegateRepresentativeUpdate(DelegateRepresentativeUpdate)
     case delegateRepresentativeRetirement(DelegateRepresentativeRetirement)
+
+    private enum CodingKeys: String, CodingKey {
+        case type
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let type = try container.decode(String.self, forKey: .type)
+        switch type {
+        case "stakeDelegation":
+            self = .stakeDelegation(try .init(from: decoder))
+        case "stakeCredentialRegistration":
+            self = .stakeCredentialRegistration(try .init(from: decoder))
+        case "stakeCredentialDeregistration":
+            self = .stakeCredentialDeregistration(try .init(from: decoder))
+        case "stakePoolRegistration":
+            self = .stakePoolRegistration(try .init(from: decoder))
+        case "stakePoolRetirement":
+            self = .stakePoolRetirement(try .init(from: decoder))
+        case "genesisDelegation":
+            self = .genesisDelegation(try .init(from: decoder))
+        case "constitutionalCommitteeDelegation":
+            self = .constitutionalCommitteeDelegation(try .init(from: decoder))
+        case "constitutionalCommitteeRetirement":
+            self = .constitutionalCommitteeRetirement(try .init(from: decoder))
+        case "delegateRepresentativeRegistration":
+            self = .delegateRepresentativeRegistration(try .init(from: decoder))
+        case "delegateRepresentativeUpdate":
+            self = .delegateRepresentativeUpdate(try .init(from: decoder))
+        case "delegateRepresentativeRetirement":
+            self = .delegateRepresentativeRetirement(try .init(from: decoder))
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .type, in: container, debugDescription: "Unknown certificate type: \(type)")
+        }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        let (type, body): (String, any Encodable) = switch self {
+        case .stakeDelegation(let body): ("stakeDelegation", body)
+        case .stakeCredentialRegistration(let body): ("stakeCredentialRegistration", body)
+        case .stakeCredentialDeregistration(let body): ("stakeCredentialDeregistration", body)
+        case .stakePoolRegistration(let body): ("stakePoolRegistration", body)
+        case .stakePoolRetirement(let body): ("stakePoolRetirement", body)
+        case .genesisDelegation(let body): ("genesisDelegation", body)
+        case .constitutionalCommitteeDelegation(let body): ("constitutionalCommitteeDelegation", body)
+        case .constitutionalCommitteeRetirement(let body): ("constitutionalCommitteeRetirement", body)
+        case .delegateRepresentativeRegistration(let body): ("delegateRepresentativeRegistration", body)
+        case .delegateRepresentativeUpdate(let body): ("delegateRepresentativeUpdate", body)
+        case .delegateRepresentativeRetirement(let body): ("delegateRepresentativeRetirement", body)
+        }
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(type, forKey: .type)
+        try body.encode(to: encoder)
+    }
     
     public struct StakeDelegation: Codable, Sendable, Equatable, Hashable {
         public let credential: DigestBlake2b224
         public let from: CredentialOrigin
         public let stakePool: StakePoolRef?
-        public let delegateRepresentative: GovernanceVoter.DelegateRepresentative?
+        public let delegateRepresentative: DelegateRepresentative?
     }
     
     public struct StakeCredentialRegistration: Codable, Sendable, Equatable, Hashable {
@@ -126,18 +209,31 @@ public enum Certificate: Codable, Sendable, Equatable, Hashable {
     }
     
     public struct StakePoolRetirement: Codable, Sendable, Equatable, Hashable {
-        public let stakePool: StakePoolRef
-        public let retirementEpoch: Epoch
+        public let stakePool: Retirement
+
+        public struct Retirement: Codable, Sendable, Equatable, Hashable {
+            public let id: StakePoolId
+            public let retirementEpoch: Epoch
+        }
     }
     
     public struct GenesisDelegation: Codable, Sendable, Equatable, Hashable {
-        public let delegate: GovernanceVoter.GenesisDelegate
-        public let issuer: DigestBlake2b224
+        public let delegate: Delegate
+        public let issuer: Issuer
+
+        public struct Delegate: Codable, Sendable, Equatable, Hashable {
+            public let id: DigestBlake2b224
+            public let vrfVerificationKeyHash: DigestBlake2b256
+        }
+
+        public struct Issuer: Codable, Sendable, Equatable, Hashable {
+            public let id: DigestBlake2b224
+        }
     }
     
     public struct ConstitutionalCommitteeDelegation: Codable, Sendable, Equatable, Hashable {
         public let member: CommitteeMember
-        public let delegate: GovernanceVoter.ConstitutionalCommittee
+        public let delegate: ConstitutionalCommitteeDelegate
     }
     
     public struct ConstitutionalCommitteeRetirement: Codable, Sendable, Equatable, Hashable {
@@ -146,18 +242,18 @@ public enum Certificate: Codable, Sendable, Equatable, Hashable {
     }
     
     public struct DelegateRepresentativeRegistration: Codable, Sendable, Equatable, Hashable {
-        public let delegateRepresentative: GovernanceVoter.DelegateRepresentative
+        public let delegateRepresentative: DelegateRepresentative
         public let deposit: ValueAdaOnly
         public let metadata: Anchor?
     }
     
     public struct DelegateRepresentativeUpdate: Codable, Sendable, Equatable, Hashable {
-        public let delegateRepresentative: GovernanceVoter.DelegateRepresentative
+        public let delegateRepresentative: DelegateRepresentative
         public let metadata: Anchor?
     }
     
     public struct DelegateRepresentativeRetirement: Codable, Sendable, Equatable, Hashable {
-        public let delegateRepresentative: GovernanceVoter.DelegateRepresentative
+        public let delegateRepresentative: DelegateRepresentative
         public let deposit: ValueAdaOnly
     }
     

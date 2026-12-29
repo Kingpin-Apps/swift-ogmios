@@ -419,8 +419,8 @@ do {
     print("Success: \(epoch)")
 } catch OgmiosError.httpError(let message) {
     print("HTTP Error: \(message)")
-} catch OgmiosError.websocketError(let message) {
-    print("WebSocket Error: \(message)")
+} catch let error as WebSocketConnectionError {
+    print("WebSocket failed: \(error)")  // call client.connect() before the next request
 } catch OgmiosError.responseError(let message) {
     print("Ogmios Response Error: \(message)")
 } catch OgmiosError.invalidResponse(let message) {
@@ -434,6 +434,9 @@ do {
 
 ### Error Handling with Retry Logic
 
+Retry queries only. A transaction whose submission timed out or lost its connection may have
+been accepted, so look for it before submitting another one.
+
 ```swift
 func queryWithRetry<T>(maxRetries: Int = 3, delay: TimeInterval = 1.0, operation: @escaping () async throws -> T) async throws -> T {
     var lastError: Error?
@@ -445,10 +448,11 @@ func queryWithRetry<T>(maxRetries: Int = 3, delay: TimeInterval = 1.0, operation
             print("HTTP error on attempt \(attempt): \(message). Retrying in \(delay) seconds...")
             lastError = OgmiosError.httpError(message)
             try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
-        } catch OgmiosError.websocketError(let message) where attempt < maxRetries {
-            print("WebSocket error on attempt \(attempt): \(message). Retrying in \(delay) seconds...")
-            lastError = OgmiosError.websocketError(message)
+        } catch let error as WebSocketConnectionError where attempt < maxRetries {
+            print("WebSocket error on attempt \(attempt): \(error). Reconnecting in \(delay) seconds...")
+            lastError = error
             try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+            try await client.connect()
         } catch {
             // Non-retryable error or final attempt
             throw error
@@ -511,7 +515,7 @@ do {
     let health = try await client.getServerHealth()
     print("Server Status: \(health.connectionStatus)")
     print("Current Era: \(health.currentEra)")
-    print("Network: \(health.network)")
+    print("Network: \(health.network ?? "unknown")")
     print("Version: \(health.version)")
 } catch {
     print("Server health check failed: \(error)")
@@ -544,6 +548,13 @@ let wsClient = try await OgmiosClient(
 )
 ```
 
+A lost WebSocket is not opened again by itself; call `connect()`. A WebSocket does not use the
+configuration's proxy settings.
+
+### Logging
+SwiftOgmios logs with [swift-log](https://github.com/apple/swift-log) and leaves the setup to
+your app: call `LoggingSystem.bootstrap` once if you want its messages somewhere else than the
+default output.
 
 ## Dependencies
 

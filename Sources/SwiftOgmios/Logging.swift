@@ -8,24 +8,15 @@ enum LogLevel {
     case error
 }
 
-// Setup Logging
-private let loggingInitOnce: Void = {
-    LoggingSystem.bootstrap { label in
-        StreamLogHandler.standardOutput(label: label)
-    }
-}()
-
 protocol Loggable: Sendable {
     nonisolated var logger: Logger { get }
 }
 
 extension Loggable {
 
-    nonisolated func setupLogging() {
-        _ = loggingInitOnce
-    }
-
     nonisolated func logResponse(response: any JSONRPCResponse, logLevel: LogLevel = .debug) {
+        // Writing a whole block or UTxO set as JSON costs too much to do for nobody.
+        if case .debug = logLevel, logger.logLevel > .debug { return }
         let responseType = type(of: response)
         let responseString = (try? response.toJSONString()) ?? String(describing: response)
 
@@ -39,12 +30,5 @@ extension Loggable {
             case .error:
                 logger.error("Response Type: \(responseType), \nResponse: \(responseString)")
         }
-    }
-
-    nonisolated func logResponseError(response: any JSONRPCResponseError) {
-        let responseType = type(of: response)
-        let responseString = (try? response.toJSONString()) ?? String(describing: response)
-
-        logger.error("Response Type: \(responseType), \nResponse: \(responseString)")
     }
 }

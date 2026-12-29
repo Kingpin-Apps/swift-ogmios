@@ -87,264 +87,86 @@ public struct SubmitTransaction {
     }
     
     private func process(data: Data) async throws -> Response {
-        let responseJSON = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        
-        guard let responseJSON = responseJSON else {
-            throw OgmiosError.invalidResponse("Response is not a valid JSON object")
-        }
-        
-        guard let method = responseJSON["method"] as? String,
-              method == SubmitTransaction.method else {
-            throw OgmiosError.invalidMethodError("Incorrect method for \(SubmitTransaction.method) response: \(responseJSON["method"] ?? "nil")")
-        }
-        
-        if let error = responseJSON["error"] as? [String: Any],
-           let code = error["code"] as? Int {
-            
-            let response: any JSONRPCResponseError
-            
-            // Handle known non-SubmitTransactionFailure errors first
-            if code == -32602 {
-                response = try SubmitTransactionDeserialisationError.fromJSONData(data)
-            } else {
-                // Handle SubmitTransactionFailure errors based on error codes
-                response = try createSubmitTransactionErrorResponse(from: data, code: code)
-            }
-            
-            client.logResponseError(response: response)
-            throw OgmiosError
-                .responseError(
-                    "Ogmios returned an error: \(String(describing: response.error.message))"
-                )
-        }
-        
-        let response = try Response.fromJSONData(data)
-        client.logResponse(response: response)
-        
-        return response
+        try client.decodeReply(Response.self, to: SubmitTransaction.method, from: data, failure: Self.failureType)
     }
     
-    /// Creates the appropriate SubmitTransactionError response based on the error code
-    private func createSubmitTransactionErrorResponse(from data: Data, code: Int) throws -> any JSONRPCResponseError {
+    /// The type of the `error` member for each error code in the Ogmios schema.
+    static func failureType(_ code: Int) -> (any JSONRPCError.Type)? {
         switch code {
-        case 3005:
-            let failure = try SubmitTransactionFailureEraMismatch.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3100:
-            let failure = try SubmitTransactionFailureInvalidSignatories.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3101:
-            let failure = try SubmitTransactionFailureMissingSignatories.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3102:
-            let failure = try SubmitTransactionFailureMissingScripts.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3103:
-            let failure = try SubmitTransactionFailureFailingNativeScript.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3104:
-            let failure = try SubmitTransactionFailureExtraneousScripts.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3105:
-            let failure = try SubmitTransactionFailureMissingMetadataHash.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3106:
-            let failure = try SubmitTransactionFailureMissingMetadata.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3107:
-            let failure = try SubmitTransactionFailureMetadataHashMismatch.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3108:
-            let failure = try SubmitTransactionFailureInvalidMetadata.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3109:
-            let failure = try SubmitTransactionFailureMissingRedeemers.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3110:
-            let failure = try SubmitTransactionFailureExtraneousRedeemers.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3111:
-            let failure = try SubmitTransactionFailureMissingDatums.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3112:
-            let failure = try SubmitTransactionFailureExtraneousDatums.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3113:
-            let failure = try SubmitTransactionFailureScriptIntegrityHashMismatch.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3114:
-            let failure = try SubmitTransactionFailureOrphanScriptInputs.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3115:
-            let failure = try SubmitTransactionFailureMissingCostModels.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3116:
-            let failure = try SubmitTransactionFailureMalformedScripts.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3117:
-            let failure = try SubmitTransactionFailureUnknownOutputReference.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3118:
-            let failure = try SubmitTransactionFailureOutsideOfValidityInterval.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3119:
-            let failure = try SubmitTransactionFailureTransactionTooLarge.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3121:
-            let failure = try SubmitTransactionFailureEmptyInputSet.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3122:
-            let failure = try SubmitTransactionFailureTransactionFeeTooSmall.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3123:
-            let failure = try SubmitTransactionFailureValueNotConserved.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3161:
-            let failure = try SubmitTransactionFailureExecutionBudgetOutOfBounds.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3997:
-            let failure = try SubmitTransactionFailureUnexpectedMempoolError.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3998:
-            let failure = try SubmitTransactionFailureUnrecognizedCertificateType.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3120:
-            let failure = try SubmitTransactionFailureValueTooLarge.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3124:
-            let failure = try SubmitTransactionFailureNetworkMismatch.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3125:
-            let failure = try SubmitTransactionFailureInsufficientlyFundedOutputs.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3126:
-            let failure = try SubmitTransactionFailureBootstrapAttributesTooLarge.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3127:
-            let failure = try SubmitTransactionFailureMintingOrBurningAda.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3128:
-            let failure = try SubmitTransactionFailureInsufficientCollateral.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3129:
-            let failure = try SubmitTransactionFailureTooManyCollateralInputs.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3130:
-            let failure = try SubmitTransactionFailureUnforeseeableSlot.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3131:
-            let failure = try SubmitTransactionFailureTooManyCollateralInputs.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3132:
-            let failure = try SubmitTransactionFailureMissingCollateralInputs.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3133:
-            let failure = try SubmitTransactionFailureNonAdaCollateral.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3134:
-            let failure = try SubmitTransactionFailureExecutionUnitsTooLarge.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3135:
-            let failure = try SubmitTransactionFailureTotalCollateralMismatch.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3136:
-            let failure = try SubmitTransactionFailureSpendsMismatch.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3137:
-            let failure = try SubmitTransactionFailureUnauthorizedVotes.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3138:
-            let failure = try SubmitTransactionFailureUnknownGovernanceProposals.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3139:
-            let failure = try SubmitTransactionFailureInvalidProtocolParametersUpdate.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3140:
-            let failure = try SubmitTransactionFailureUnknownStakePool.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3141:
-            let failure = try SubmitTransactionFailureIncompleteWithdrawals.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3142:
-            let failure = try SubmitTransactionFailureRetirementTooLate.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3143:
-            let failure = try SubmitTransactionFailureStakePoolCostTooLow.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3144:
-            let failure = try SubmitTransactionFailureMetadataHashTooLarge.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3145:
-            let failure = try SubmitTransactionFailureCredentialAlreadyRegistered.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3146:
-            let failure = try SubmitTransactionFailureUnknownCredential.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3147:
-            let failure = try SubmitTransactionFailureNonEmptyRewardAccount.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3148:
-            let failure = try SubmitTransactionFailureUnknownGenesisKey.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3149:
-            let failure = try SubmitTransactionFailureDelegationToNonExistentPool.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3150:
-            let failure = try SubmitTransactionFailureInvalidGovernanceProposal.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3152:
-            let failure = try SubmitTransactionFailureInvalidTxValidityUpperBound.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3153:
-            let failure = try SubmitTransactionFailureAuxiliaryDataHashMismatch.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3155:
-            let failure = try SubmitTransactionFailureMinimumUtxoValueNotMet.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3156:
-            let failure = try SubmitTransactionFailureTransactionSizeTooBig.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3157:
-            let failure = try SubmitTransactionFailureNativeScriptNotAllowed.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3158:
-            let failure = try SubmitTransactionFailureStakePoolAlreadyRegistered.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3159:
-            let failure = try SubmitTransactionFailureTooManyAssetsInOutput.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3160:
-            let failure = try SubmitTransactionFailureInvalidValidityRange.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3162:
-            let failure = try SubmitTransactionFailureExtraSignatories.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3163:
-            let failure = try SubmitTransactionFailureMintValueMismatch.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3151:
-            let failure = try SubmitTransactionFailureCredentialDepositMismatch.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3154:
-            let failure = try SubmitTransactionFailureUnknownConstitutionalCommitteeMember.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3164:
-            let failure = try SubmitTransactionFailureConflictingInputsAndReferences.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3165:
-            let failure = try SubmitTransactionFailureUnauthorizedGovernanceAction.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3166:
-            let failure = try SubmitTransactionFailureReferenceScriptsTooLarge.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3167:
-            let failure = try SubmitTransactionFailureUnknownVoters.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        case 3168:
-            let failure = try SubmitTransactionFailureEmptyTreasuryWithdrawal.fromJSONData(data)
-            return SubmitTransactionError(error: failure)
-        default:
-            throw OgmiosError.responseError("Unknown SubmitTransactionFailure error code: \(code)")
+        case -32602: DeserialisationFailure.self
+        case 3005: SubmitTransactionFailureEraMismatch.self
+        case 3100: SubmitTransactionFailureInvalidSignatories.self
+        case 3101: SubmitTransactionFailureMissingSignatories.self
+        case 3102: SubmitTransactionFailureMissingScripts.self
+        case 3103: SubmitTransactionFailureFailingNativeScript.self
+        case 3104: SubmitTransactionFailureExtraneousScripts.self
+        case 3105: SubmitTransactionFailureMissingMetadataHash.self
+        case 3106: SubmitTransactionFailureMissingMetadata.self
+        case 3107: SubmitTransactionFailureMetadataHashMismatch.self
+        case 3108: SubmitTransactionFailureInvalidMetadata.self
+        case 3109: SubmitTransactionFailureMissingRedeemers.self
+        case 3110: SubmitTransactionFailureExtraneousRedeemers.self
+        case 3111: SubmitTransactionFailureMissingDatums.self
+        case 3112: SubmitTransactionFailureExtraneousDatums.self
+        case 3113: SubmitTransactionFailureScriptIntegrityHashMismatch.self
+        case 3114: SubmitTransactionFailureOrphanScriptInputs.self
+        case 3115: SubmitTransactionFailureMissingCostModels.self
+        case 3116: SubmitTransactionFailureMalformedScripts.self
+        case 3117: SubmitTransactionFailureUnknownOutputReference.self
+        case 3118: SubmitTransactionFailureOutsideOfValidityInterval.self
+        case 3119: SubmitTransactionFailureTransactionTooLarge.self
+        case 3120: SubmitTransactionFailureValueTooLarge.self
+        case 3121: SubmitTransactionFailureEmptyInputSet.self
+        case 3122: SubmitTransactionFailureTransactionFeeTooSmall.self
+        case 3123: SubmitTransactionFailureValueNotConserved.self
+        case 3124: SubmitTransactionFailureNetworkMismatch.self
+        case 3125: SubmitTransactionFailureInsufficientlyFundedOutputs.self
+        case 3126: SubmitTransactionFailureBootstrapAttributesTooLarge.self
+        case 3127: SubmitTransactionFailureMintingOrBurningAda.self
+        case 3128: SubmitTransactionFailureInsufficientCollateral.self
+        case 3129: SubmitTransactionFailureCollateralLockedByScript.self
+        case 3130: SubmitTransactionFailureUnforeseeableSlot.self
+        case 3131: SubmitTransactionFailureTooManyCollateralInputs.self
+        case 3132: SubmitTransactionFailureMissingCollateralInputs.self
+        case 3133: SubmitTransactionFailureNonAdaCollateral.self
+        case 3134: SubmitTransactionFailureExecutionUnitsTooLarge.self
+        case 3135: SubmitTransactionFailureTotalCollateralMismatch.self
+        case 3136: SubmitTransactionFailureSpendsMismatch.self
+        case 3137: SubmitTransactionFailureUnauthorizedVotes.self
+        case 3138: SubmitTransactionFailureUnknownGovernanceProposals.self
+        case 3139: SubmitTransactionFailureInvalidProtocolParametersUpdate.self
+        case 3140: SubmitTransactionFailureUnknownStakePool.self
+        case 3141: SubmitTransactionFailureIncompleteWithdrawals.self
+        case 3142: SubmitTransactionFailureRetirementTooLate.self
+        case 3143: SubmitTransactionFailureStakePoolCostTooLow.self
+        case 3144: SubmitTransactionFailureMetadataHashTooLarge.self
+        case 3145: SubmitTransactionFailureCredentialAlreadyRegistered.self
+        case 3146: SubmitTransactionFailureUnknownCredential.self
+        case 3147: SubmitTransactionFailureNonEmptyRewardAccount.self
+        case 3148: SubmitTransactionFailureInvalidGenesisDelegation.self
+        case 3149: SubmitTransactionFailureInvalidMIRTransfer.self
+        case 3150: SubmitTransactionFailureForbiddenWithdrawal.self
+        case 3151: SubmitTransactionFailureCredentialDepositMismatch.self
+        case 3152: SubmitTransactionFailureDRepAlreadyRegistered.self
+        case 3153: SubmitTransactionFailureDRepNotRegistered.self
+        case 3154: SubmitTransactionFailureUnknownConstitutionalCommitteeMember.self
+        case 3155: SubmitTransactionFailureGovernanceProposalDepositMismatch.self
+        case 3156: SubmitTransactionFailureConflictingCommitteeUpdate.self
+        case 3157: SubmitTransactionFailureInvalidCommitteeUpdate.self
+        case 3158: SubmitTransactionFailureTreasuryWithdrawalMismatch.self
+        case 3159: SubmitTransactionFailureInvalidOrMissingPreviousProposals.self
+        case 3160: SubmitTransactionFailureVotingOnExpiredActions.self
+        case 3161: SubmitTransactionFailureExecutionBudgetOutOfBounds.self
+        case 3162: SubmitTransactionFailureInvalidHardForkVersionBump.self
+        case 3163: SubmitTransactionFailureConstitutionGuardrailsHashMismatch.self
+        case 3164: SubmitTransactionFailureConflictingInputsAndReferences.self
+        case 3165: SubmitTransactionFailureUnauthorizedGovernanceAction.self
+        case 3166: SubmitTransactionFailureReferenceScriptsTooLarge.self
+        case 3167: SubmitTransactionFailureUnknownVoters.self
+        case 3168: SubmitTransactionFailureEmptyTreasuryWithdrawal.self
+        case 3997: SubmitTransactionFailureUnexpectedMempoolError.self
+        case 3998: SubmitTransactionFailureUnrecognizedCertificateType.self
+        default: nil
         }
     }
 }

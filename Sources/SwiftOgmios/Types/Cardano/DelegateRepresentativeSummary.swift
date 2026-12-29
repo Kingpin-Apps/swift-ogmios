@@ -23,7 +23,8 @@ public enum DelegateRepresentativeSummary: JSONSerializable {
         public let metadata: Anchor?
         public let deposit: ValueAdaOnly?
         public let stake: ValueAdaOnly
-        public let delegators: [Delegators]
+        /// `nil` when the server did not say, which is not the same as nobody.
+        public let delegators: [Delegators]?
         
         public init(
             id: DigestBlake2b224,
@@ -33,7 +34,7 @@ public enum DelegateRepresentativeSummary: JSONSerializable {
             metadata: Anchor? = nil,
             deposit: ValueAdaOnly? = nil,
             stake: ValueAdaOnly,
-            delegators: [Delegators],
+            delegators: [Delegators]? = nil
         ) {
             guard type == "registered" else {
                 fatalError("Type must be 'registered'")

@@ -132,6 +132,11 @@ public enum Script: Codable, Sendable, Equatable, Hashable {
     
     public struct NativeScript: Codable, Sendable, Equatable, Hashable {
         public let language: String
+        /// The clauses of the script as JSON text, for example
+        /// `{"clause":"signature","from":"3c07…"}`.
+        ///
+        /// Kept as text because anybody can put a script on chain that is nested too deeply
+        /// to decode. Check the depth before reading it with a recursive decoder.
         public let json: String
         public let cbor: String?
         
@@ -139,6 +144,29 @@ public enum Script: Codable, Sendable, Equatable, Hashable {
             self.language = language
             self.json = json
             self.cbor = cbor
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            language = try container.decode(String.self, forKey: .language)
+            // Text is accepted too, from callers that prepare the reply themselves.
+            if let text = try? container.decode(String.self, forKey: .json) {
+                json = text
+            } else {
+                json = try JSONText.decode(from: container.superDecoder(forKey: .json))
+            }
+            cbor = try container.decodeIfPresent(String.self, forKey: .cbor)
+        }
+
+        public func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(language, forKey: .language)
+            try JSONText.encode(json, to: container.superEncoder(forKey: .json))
+            try container.encodeIfPresent(cbor, forKey: .cbor)
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case language, json, cbor
         }
     }
     
@@ -265,6 +293,33 @@ public enum ScriptPurpose: JSONSerializable {
     case withdraw(Withdraw)
     case propose(Propose)
     case vote(Vote)
+
+    private enum CodingKeys: String, CodingKey {
+        case purpose
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        switch try container.decode(RedeemerPurpose.self, forKey: .purpose) {
+        case .spend: self = .spend(try .init(from: decoder))
+        case .mint: self = .mint(try .init(from: decoder))
+        case .publish: self = .publish(try .init(from: decoder))
+        case .withdraw: self = .withdraw(try .init(from: decoder))
+        case .propose: self = .propose(try .init(from: decoder))
+        case .vote: self = .vote(try .init(from: decoder))
+        }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        switch self {
+        case .spend(let purpose): try purpose.encode(to: encoder)
+        case .mint(let purpose): try purpose.encode(to: encoder)
+        case .publish(let purpose): try purpose.encode(to: encoder)
+        case .withdraw(let purpose): try purpose.encode(to: encoder)
+        case .propose(let purpose): try purpose.encode(to: encoder)
+        case .vote(let purpose): try purpose.encode(to: encoder)
+        }
+    }
     
     public struct Spend: JSONSerializable {
         public let purpose: String
@@ -280,7 +335,7 @@ public enum ScriptPurpose: JSONSerializable {
         public let purpose: String
         public let policy: PolicyId
         
-        public init(policy: PolicyId, purpose: String = "publish") {
+        public init(policy: PolicyId, purpose: String = "mint") {
             self.policy = policy
             self.purpose = purpose
         }
@@ -288,10 +343,10 @@ public enum ScriptPurpose: JSONSerializable {
     
     public struct Publish: JSONSerializable {
         public let purpose: String
-        public let policy: PolicyId
+        public let certificate: Certificate
         
-        public init(policy: PolicyId, purpose: String = "mint") {
-            self.policy = policy
+        public init(certificate: Certificate, purpose: String = "publish") {
+            self.certificate = certificate
             self.purpose = purpose
         }
     }

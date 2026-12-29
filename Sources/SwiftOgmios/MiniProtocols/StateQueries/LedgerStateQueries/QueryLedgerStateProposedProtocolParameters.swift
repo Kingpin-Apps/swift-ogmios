@@ -58,42 +58,6 @@ public struct QueryLedgerStateProposedProtocolParameters {
     }
     
     private func process(data: Data) async throws -> Response {
-        let responseJSON = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        
-        guard let responseJSON = responseJSON else {
-            throw OgmiosError.invalidResponse("Response is not a valid JSON object")
-        }
-        
-        guard let method = responseJSON["method"] as? String,
-                method == QueryLedgerStateProposedProtocolParameters.method else {
-            throw OgmiosError.invalidMethodError("Incorrect method for \(QueryLedgerStateProposedProtocolParameters.method) response: \(responseJSON["method"] ?? "nil")")
-        }
-        
-        if let error = responseJSON["error"] as? [String: Any],
-           let code = error["code"] as? Int {
-            let response: any JSONRPCResponseError
-            if code == 2001 {
-                response = try QueryLedgerStateEraMismatch.fromJSONData(data)
-            } else if code == 2002 {
-                response = try QueryLedgerStateUnavailableInCurrentEra.fromJSONData(data)
-            } else if code == 2003 {
-                response = try QueryLedgerStateAcquiredExpired.fromJSONData(data)
-            } else {
-                client.logger.error("Response Error: \(responseJSON)")
-                throw OgmiosError
-                    .responseError("Ogmios returned an unknown error code: \(code)")
-            }
-            
-            client.logResponseError(response: response)
-            throw OgmiosError
-                .responseError(
-                    "Ogmios returned an error: \(String(describing: response.error.message))"
-                )
-        }
-        
-        let response = try Response.fromJSONData(data)
-        client.logResponse(response: response)
-        
-        return try Response.fromJSONData(data)
+        try client.decodeReply(Response.self, to: QueryLedgerStateProposedProtocolParameters.method, from: data)
     }
 }

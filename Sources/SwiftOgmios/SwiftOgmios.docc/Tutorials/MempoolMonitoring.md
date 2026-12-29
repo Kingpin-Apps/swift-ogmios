@@ -47,7 +47,10 @@ let _ = try await client.mempoolMonitor.releaseMempool.execute()
 
 ## Getting All Mempool Transactions
 
-SwiftOgmios provides a convenient helper method to retrieve all transactions from the mempool:
+SwiftOgmios provides a convenient helper method to retrieve all transactions from the mempool.
+It acquires a snapshot, reads it and releases it. The server has one snapshot per connection, so
+helpers of one client run one after another. Don't call `acquireMempool`, `nextTransaction` or
+`releaseMempool` on the same client while a helper runs; use a second client for that.
 
 ```swift path=null start=null
 do {

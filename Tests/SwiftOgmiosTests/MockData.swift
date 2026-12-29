@@ -1547,7 +1547,7 @@ let stakePools = """
             },
             "relays": [
                 {
-                    "type": "singleHostName",
+                    "type": "hostname",
                     "hostname": "relay.example.com",
                     "port": 3001
                 }
@@ -1578,7 +1578,7 @@ let stakePools = """
             "rewardAccount": "stake1u9yxtugdv63wxafy9d00nuz6hjyyp4qnggvc9a3vxh8yl0qcqpk",
             "relays": [
                 {
-                    "type": "singleHostAddr",
+                    "type": "ipAddress",
                     "ipv4": "192.168.1.100",
                     "port": 3001
                 }

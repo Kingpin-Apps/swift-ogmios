@@ -81,67 +81,20 @@ public struct EvaluateTransaction {
     }
     
     private func process(data: Data) async throws -> Response {
-        let responseJSON = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        
-        guard let responseJSON = responseJSON else {
-            throw OgmiosError.invalidResponse("Response is not a valid JSON object")
-        }
-        
-        guard let method = responseJSON["method"] as? String,
-              method == EvaluateTransaction.method else {
-            throw OgmiosError.invalidMethodError("Incorrect method for \(EvaluateTransaction.method) response: \(responseJSON["method"] ?? "nil")")
-        }
-        
-        if let error = responseJSON["error"] as? [String: Any],
-           let code = error["code"] as? Int {
-            
-            let response: any JSONRPCResponseError
-            
-            // Handle known non-EvaluateTransactionFailure errors first
-            if code == -32602 {
-                response = try EvaluateTransactionDeserialisationError.fromJSONData(data)
-            } else {
-                // Handle EvaluateTransactionFailure errors based on error codes
-                response = try createEvaluateTransactionErrorResponse(from: data, code: code)
-            }
-            
-            client.logResponseError(response: response)
-            throw OgmiosError
-                .responseError(
-                    "Ogmios returned an error: \(String(describing: response.error.message))"
-                )
-        }
-        
-        let response = try Response.fromJSONData(data)
-        client.logResponse(response: response)
-        
-        return response
+        try client.decodeReply(Response.self, to: EvaluateTransaction.method, from: data, failure: Self.failureType)
     }
     
-    /// Creates the appropriate EvaluateTransactionError response based on the error code
-    private func createEvaluateTransactionErrorResponse(from data: Data, code: Int) throws -> any JSONRPCResponseError {
+    /// The type of the `error` member for each error code in the Ogmios schema.
+    static func failureType(_ code: Int) -> (any JSONRPCError.Type)? {
         switch code {
-        case 3000:
-            let failure = try EvaluateTransactionFailureIncompatibleEra.fromJSONData(data)
-            return EvaluateTransactionError(error: failure)
-        case 3001:
-            let failure = try EvaluateTransactionFailureUnsupportedEra.fromJSONData(data)
-            return EvaluateTransactionError(error: failure)
-        case 3002:
-            let failure = try EvaluateTransactionFailureOverlappingAdditionalUtxo.fromJSONData(data)
-            return EvaluateTransactionError(error: failure)
-        case 3003:
-            let failure = try EvaluateTransactionFailureNodeTipTooOld.fromJSONData(data)
-            return EvaluateTransactionError(error: failure)
-        case 3004:
-            let failure = try EvaluateTransactionFailureCannotCreateEvaluationContext.fromJSONData(data)
-            return EvaluateTransactionError(error: failure)
-        case 3010:
-            let failure = try EvaluateTransactionFailureScriptExecutionFailure.fromJSONData(data)
-            return EvaluateTransactionError(error: failure)
-        default:
-            throw OgmiosError.responseError("Unknown EvaluateTransactionFailure error code: \(code)")
+        case -32602: DeserialisationFailure.self
+        case 3000: EvaluateTransactionFailureIncompatibleEra.self
+        case 3001: EvaluateTransactionFailureUnsupportedEra.self
+        case 3002: EvaluateTransactionFailureOverlappingAdditionalUtxo.self
+        case 3003: EvaluateTransactionFailureNodeTipTooOld.self
+        case 3004: EvaluateTransactionFailureCannotCreateEvaluationContext.self
+        case 3010: EvaluateTransactionFailureScriptExecutionFailure.self
+        default: nil
         }
     }
 }
-

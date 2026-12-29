@@ -703,8 +703,8 @@ public struct SubmitTransactionFailureUnauthorizedVotes: SubmitTransactionFailur
         public let unauthorizedVotes: [UnauthorizedVote]
         
         public struct UnauthorizedVote: JSONSerializable {
-            public let proposal: String // GovernanceProposalReference
-            public let voter: String // GovernanceVoter
+            public let proposal: GovernanceProposalReference
+            public let voter: GovernanceVoter
         }
     }
     
@@ -722,7 +722,7 @@ public struct SubmitTransactionFailureUnknownGovernanceProposals: SubmitTransact
     public let data: UnknownGovernanceProposalsData
     
     public struct UnknownGovernanceProposalsData: JSONSerializable {
-        public let unknownProposals: [String] // GovernanceProposalReference
+        public let unknownProposals: [GovernanceProposalReference]
     }
     
     init(code: Int = 3138, message: String, data: UnknownGovernanceProposalsData) {
@@ -889,255 +889,6 @@ public struct SubmitTransactionFailureNonEmptyRewardAccount: SubmitTransactionFa
     }
 }
 
-/// The transaction includes a governance proposal that doesn't exist.
-public struct SubmitTransactionFailureUnknownGenesisKey: SubmitTransactionFailure {
-    public let code: Int
-    public let message: String
-    public let data: UnknownGenesisKeyData
-    
-    public struct UnknownGenesisKeyData: JSONSerializable {
-        public let unknownGenesisKey: DigestBlake2b224
-    }
-    
-    init(code: Int = 3148, message: String, data: UnknownGenesisKeyData) {
-        self.code = code
-        self.message = message
-        self.data = data
-    }
-}
-
-/// Attempting to delegate to a non-existing stake pool.
-public struct SubmitTransactionFailureDelegationToNonExistentPool: SubmitTransactionFailure {
-    public let code: Int
-    public let message: String
-    public let data: DelegationToNonExistentPoolData
-    
-    public struct DelegationToNonExistentPoolData: JSONSerializable {
-        public let nonExistentStakePool: String // StakePoolId
-    }
-    
-    init(code: Int = 3149, message: String, data: DelegationToNonExistentPoolData) {
-        self.code = code
-        self.message = message
-        self.data = data
-    }
-}
-
-/// Governance proposal is improperly formed.
-public struct SubmitTransactionFailureInvalidGovernanceProposal: SubmitTransactionFailure {
-    public let code: Int
-    public let message: String
-    
-    init(code: Int = 3150, message: String) {
-        self.code = code
-        self.message = message
-    }
-}
-
-/// Invalid transaction validity bound.
-public struct SubmitTransactionFailureInvalidTxValidityUpperBound: SubmitTransactionFailure {
-    public let code: Int
-    public let message: String
-    public let data: InvalidTxValidityUpperBoundData
-    
-    public struct InvalidTxValidityUpperBoundData: JSONSerializable {
-        public let invalidAfter: Slot?
-        public let beyondTimeHorizon: Slot
-    }
-    
-    init(code: Int = 3152, message: String, data: InvalidTxValidityUpperBoundData) {
-        self.code = code
-        self.message = message
-        self.data = data
-    }
-}
-
-/// Auxiliary data hash mismatch.
-public struct SubmitTransactionFailureAuxiliaryDataHashMismatch: SubmitTransactionFailure {
-    public let code: Int
-    public let message: String
-    public let data: AuxiliaryDataHashMismatchData
-    
-    public struct AuxiliaryDataHashMismatchData: JSONSerializable {
-        public let expectedAuxiliaryDataHash: DigestBlake2b256
-        public let computedAuxiliaryDataHash: DigestBlake2b256
-    }
-    
-    init(code: Int = 3153, message: String, data: AuxiliaryDataHashMismatchData) {
-        self.code = code
-        self.message = message
-        self.data = data
-    }
-}
-
-/// Minimum UTxO requirement not met for one or many transaction outputs.
-public struct SubmitTransactionFailureMinimumUtxoValueNotMet: SubmitTransactionFailure {
-    public let code: Int
-    public let message: String
-    public let data: MinimumUtxoValueNotMetData
-    
-    public struct MinimumUtxoValueNotMetData: JSONSerializable {
-        public let infringingOutputs: [InfringingOutput]
-        
-        public struct InfringingOutput: JSONSerializable {
-            public let index: Int
-            public let output: TransactionOutput
-            public let minimumRequiredValue: Value
-        }
-    }
-    
-    init(code: Int = 3155, message: String, data: MinimumUtxoValueNotMetData) {
-        self.code = code
-        self.message = message
-        self.data = data
-    }
-}
-
-/// The transaction size exceeds the protocol limit.
-public struct SubmitTransactionFailureTransactionSizeTooBig: SubmitTransactionFailure {
-    public let code: Int
-    public let message: String
-    public let data: TransactionSizeTooBigData
-    
-    public struct TransactionSizeTooBigData: JSONSerializable {
-        public let actualTransactionSize: NumberOfBytes
-        public let maximumTransactionSize: NumberOfBytes
-    }
-    
-    init(code: Int = 3156, message: String, data: TransactionSizeTooBigData) {
-        self.code = code
-        self.message = message
-        self.data = data
-    }
-}
-
-/// Native scripts lock is not correctly provided.
-public struct SubmitTransactionFailureNativeScriptNotAllowed: SubmitTransactionFailure {
-    public let code: Int
-    public let message: String
-    public let data: NativeScriptNotAllowedData
-    
-    public struct NativeScriptNotAllowedData: JSONSerializable {
-        public let script: Script
-    }
-    
-    init(code: Int = 3157, message: String, data: NativeScriptNotAllowedData) {
-        self.code = code
-        self.message = message
-        self.data = data
-    }
-}
-
-/// A pool already exists with the same identifier.
-public struct SubmitTransactionFailureStakePoolAlreadyRegistered: SubmitTransactionFailure {
-    public let code: Int
-    public let message: String
-    public let data: StakePoolAlreadyRegisteredData
-    
-    public struct StakePoolAlreadyRegisteredData: JSONSerializable {
-        public let knownStakePool: String // StakePoolId
-    }
-    
-    init(code: Int = 3158, message: String, data: StakePoolAlreadyRegisteredData) {
-        self.code = code
-        self.message = message
-        self.data = data
-    }
-}
-
-/// Too many assets in a transaction output.
-public struct SubmitTransactionFailureTooManyAssetsInOutput: SubmitTransactionFailure {
-    public let code: Int
-    public let message: String
-    public let data: TooManyAssetsInOutputData
-    
-    public struct TooManyAssetsInOutputData: JSONSerializable {
-        public let infringingOutput: TransactionOutput
-        public let assetCount: Int
-        public let maximumAssetCount: Int
-    }
-    
-    init(code: Int = 3159, message: String, data: TooManyAssetsInOutputData) {
-        self.code = code
-        self.message = message
-        self.data = data
-    }
-}
-
-/// The transaction validity range is negative.
-public struct SubmitTransactionFailureInvalidValidityRange: SubmitTransactionFailure {
-    public let code: Int
-    public let message: String
-    public let data: InvalidValidityRangeData
-    
-    public struct InvalidValidityRangeData: JSONSerializable {
-        public let invalidBefore: Slot?
-        public let invalidAfter: Slot?
-    }
-    
-    init(code: Int = 3160, message: String, data: InvalidValidityRangeData) {
-        self.code = code
-        self.message = message
-        self.data = data
-    }
-}
-
-/// Extra signatories found in the transaction.
-public struct SubmitTransactionFailureExtraSignatories: SubmitTransactionFailure {
-    public let code: Int
-    public let message: String
-    public let data: ExtraSignatoriesData
-    
-    public struct ExtraSignatoriesData: JSONSerializable {
-        public let extraSignatories: [DigestBlake2b224]
-    }
-    
-    init(code: Int = 3161, message: String, data: ExtraSignatoriesData) {
-        self.code = code
-        self.message = message
-        self.data = data
-    }
-}
-
-
-/// Transaction's minted value doesn't match the sum of assets being minted.
-public struct SubmitTransactionFailureMintValueMismatch: SubmitTransactionFailure {
-    public let code: Int
-    public let message: String
-    public let data: MintValueMismatchData
-    
-    public struct MintValueMismatchData: JSONSerializable {
-        public let mintedValue: SignedValue
-        public let expectedValue: SignedValue
-    }
-    
-    init(code: Int = 3163, message: String, data: MintValueMismatchData) {
-        self.code = code
-        self.message = message
-        self.data = data
-    }
-}
-
-/// Asset name exceeds maximum length.
-public struct SubmitTransactionFailureAssetNameTooLong: SubmitTransactionFailure {
-    public let code: Int
-    public let message: String
-    public let data: AssetNameTooLongData
-    
-    public struct AssetNameTooLongData: JSONSerializable {
-        public let assetName: String
-        public let assetNameLength: Int
-        public let maximumAssetNameLength: Int
-    }
-    
-    init(code: Int = 3164, message: String, data: AssetNameTooLongData) {
-        self.code = code
-        self.message = message
-        self.data = data
-    }
-}
-
-
 /// The deposit specified in a stake credential registration does not match the current value set by protocol parameters.
 public struct SubmitTransactionFailureCredentialDepositMismatch: SubmitTransactionFailure {
     public let code: Int
@@ -1231,7 +982,7 @@ public struct SubmitTransactionFailureUnknownVoters: SubmitTransactionFailure {
     public let data: UnknownVotersData
     
     public struct UnknownVotersData: JSONSerializable {
-        public let unknownVoters: [String] // GovernanceVoter
+        public let unknownVoters: [GovernanceVoter]
     }
     
     init(code: Int = 3167, message: String, data: UnknownVotersData) {
@@ -1260,5 +1011,229 @@ public struct SubmitTransactionFailureUnrecognizedCertificateType: SubmitTransac
     init(code: Int = 3998, message: String) {
         self.code = code
         self.message = message
+    }
+}
+
+/// A genesis delegation certificate is not valid.
+public struct SubmitTransactionFailureInvalidGenesisDelegation: SubmitTransactionFailure {
+    public let code: Int
+    public let message: String
+
+    init(code: Int = 3148, message: String) {
+        self.code = code
+        self.message = message
+    }
+}
+
+/// A transfer of rewards between the reserves, the treasury and accounts is not valid.
+public struct SubmitTransactionFailureInvalidMIRTransfer: SubmitTransactionFailure {
+    public let code: Int
+    public let message: String
+
+    init(code: Int = 3149, message: String) {
+        self.code = code
+        self.message = message
+    }
+}
+
+/// A withdrawal is made by a credential that has not delegated its vote.
+public struct SubmitTransactionFailureForbiddenWithdrawal: SubmitTransactionFailure {
+    public let code: Int
+    public let message: String
+    public let data: ForbiddenWithdrawalData
+
+    public struct ForbiddenWithdrawalData: JSONSerializable {
+        public let marginalizedCredentials: [DigestBlake2b224]
+    }
+
+    init(code: Int = 3150, message: String, data: ForbiddenWithdrawalData) {
+        self.code = code
+        self.message = message
+        self.data = data
+    }
+}
+
+/// The delegate representative is registered already.
+public struct SubmitTransactionFailureDRepAlreadyRegistered: SubmitTransactionFailure {
+    public let code: Int
+    public let message: String
+    public let data: DRepAlreadyRegisteredData
+
+    public struct DRepAlreadyRegisteredData: JSONSerializable {
+        public let knownDelegateRepresentative: DelegateRepresentative
+    }
+
+    init(code: Int = 3152, message: String, data: DRepAlreadyRegisteredData) {
+        self.code = code
+        self.message = message
+        self.data = data
+    }
+}
+
+/// The delegate representative is not registered.
+public struct SubmitTransactionFailureDRepNotRegistered: SubmitTransactionFailure {
+    public let code: Int
+    public let message: String
+    public let data: DRepNotRegisteredData
+
+    public struct DRepNotRegisteredData: JSONSerializable {
+        public let unknownDelegateRepresentative: DelegateRepresentative
+    }
+
+    init(code: Int = 3153, message: String, data: DRepNotRegisteredData) {
+        self.code = code
+        self.message = message
+        self.data = data
+    }
+}
+
+/// The deposit of a governance proposal is not the one the protocol parameters set.
+public struct SubmitTransactionFailureGovernanceProposalDepositMismatch: SubmitTransactionFailure {
+    public let code: Int
+    public let message: String
+    public let data: GovernanceProposalDepositMismatchData
+
+    public struct GovernanceProposalDepositMismatchData: JSONSerializable {
+        public let providedDeposit: ValueAdaOnly
+        public let expectedDeposit: ValueAdaOnly
+    }
+
+    init(code: Int = 3155, message: String, data: GovernanceProposalDepositMismatchData) {
+        self.code = code
+        self.message = message
+        self.data = data
+    }
+}
+
+/// A committee update adds and removes the same members.
+public struct SubmitTransactionFailureConflictingCommitteeUpdate: SubmitTransactionFailure {
+    public let code: Int
+    public let message: String
+    public let data: ConflictingCommitteeUpdateData
+
+    public struct ConflictingCommitteeUpdateData: JSONSerializable {
+        public let conflictingMembers: [Members]
+    }
+
+    init(code: Int = 3156, message: String, data: ConflictingCommitteeUpdateData) {
+        self.code = code
+        self.message = message
+        self.data = data
+    }
+}
+
+/// A committee update adds members whose mandate has ended already.
+public struct SubmitTransactionFailureInvalidCommitteeUpdate: SubmitTransactionFailure {
+    public let code: Int
+    public let message: String
+    public let data: InvalidCommitteeUpdateData
+
+    public struct InvalidCommitteeUpdateData: JSONSerializable {
+        public let alreadyRetiredMembers: [Members]
+    }
+
+    init(code: Int = 3157, message: String, data: InvalidCommitteeUpdateData) {
+        self.code = code
+        self.message = message
+        self.data = data
+    }
+}
+
+/// The treasury value the transaction states is not the one the ledger computed.
+public struct SubmitTransactionFailureTreasuryWithdrawalMismatch: SubmitTransactionFailure {
+    public let code: Int
+    public let message: String
+    public let data: TreasuryWithdrawalMismatchData
+
+    public struct TreasuryWithdrawalMismatchData: JSONSerializable {
+        public let providedWithdrawal: ValueAdaOnly
+        public let computedWithdrawal: ValueAdaOnly
+    }
+
+    init(code: Int = 3158, message: String, data: TreasuryWithdrawalMismatchData) {
+        self.code = code
+        self.message = message
+        self.data = data
+    }
+}
+
+/// Some proposals name no previous proposal of their group, or the wrong one.
+public struct SubmitTransactionFailureInvalidOrMissingPreviousProposals: SubmitTransactionFailure {
+    public let code: Int
+    public let message: String
+    public let data: InvalidOrMissingPreviousProposalsData
+
+    public struct InvalidOrMissingPreviousProposalsData: JSONSerializable {
+        public let invalidOrMissingPreviousProposals: [Proposal]
+
+        public struct Proposal: JSONSerializable {
+            public let metadata: Anchor
+            public let type: String
+            public let invalidPreviousProposal: GovernanceProposalReference?
+        }
+    }
+
+    init(code: Int = 3159, message: String, data: InvalidOrMissingPreviousProposalsData) {
+        self.code = code
+        self.message = message
+        self.data = data
+    }
+}
+
+/// The transaction votes on governance actions that have expired.
+public struct SubmitTransactionFailureVotingOnExpiredActions: SubmitTransactionFailure {
+    public let code: Int
+    public let message: String
+    public let data: VotingOnExpiredActionsData
+
+    public struct VotingOnExpiredActionsData: JSONSerializable {
+        public let invalidVotes: [InvalidVote]
+
+        public struct InvalidVote: JSONSerializable {
+            public let proposal: GovernanceProposalReference
+            public let voter: GovernanceVoter
+        }
+    }
+
+    init(code: Int = 3160, message: String, data: VotingOnExpiredActionsData) {
+        self.code = code
+        self.message = message
+        self.data = data
+    }
+}
+
+/// A hard fork proposal does not name the next protocol version.
+public struct SubmitTransactionFailureInvalidHardForkVersionBump: SubmitTransactionFailure {
+    public let code: Int
+    public let message: String
+    public let data: InvalidHardForkVersionBumpData
+
+    public struct InvalidHardForkVersionBumpData: JSONSerializable {
+        public let proposedVersion: ProtocolVersion
+        public let currentVersion: ProtocolVersion
+    }
+
+    init(code: Int = 3162, message: String, data: InvalidHardForkVersionBumpData) {
+        self.code = code
+        self.message = message
+        self.data = data
+    }
+}
+
+/// The guardrails script of a proposal is not the one of the constitution.
+public struct SubmitTransactionFailureConstitutionGuardrailsHashMismatch: SubmitTransactionFailure {
+    public let code: Int
+    public let message: String
+    public let data: ConstitutionGuardrailsHashMismatchData
+
+    public struct ConstitutionGuardrailsHashMismatchData: JSONSerializable {
+        public let providedHash: DigestBlake2b224?
+        public let expectedHash: DigestBlake2b224?
+    }
+
+    init(code: Int = 3163, message: String, data: ConstitutionGuardrailsHashMismatchData) {
+        self.code = code
+        self.message = message
+        self.data = data
     }
 }
