@@ -1,3 +1,10 @@
+## 0.5.0 (2026-12-30)
+
+### Fix
+
+- read every reply of a live Ogmios 7 server
+- fix the security audit findings
+
 ## 0.4.3 (2026-11-06)
 
 ## 0.4.2 (2026-11-03)
