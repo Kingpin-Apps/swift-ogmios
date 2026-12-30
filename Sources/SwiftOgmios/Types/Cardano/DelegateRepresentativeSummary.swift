@@ -54,16 +54,20 @@ public enum DelegateRepresentativeSummary: JSONSerializable {
         /// A special delegate representative which always abstain.
         public let type: String
         public let stake: ValueAdaOnly
+        /// `nil` before Ogmios 7, which does not say.
+        public let delegators: [Delegators]?
         
         public init(
             type: String = "abstain",
-            stake: ValueAdaOnly
+            stake: ValueAdaOnly,
+            delegators: [Delegators]? = nil
         ) {
             guard type == "abstain" else {
                 fatalError("Type must be 'abstain'")
             }
             self.type = type
             self.stake = stake
+            self.delegators = delegators
         }
     }
     
@@ -71,16 +75,20 @@ public enum DelegateRepresentativeSummary: JSONSerializable {
         /// A special delegate representative which always vote no, except on votes of no-confidence.
         public let type: String
         public let stake: ValueAdaOnly
+        /// `nil` before Ogmios 7, which does not say.
+        public let delegators: [Delegators]?
         
         public init(
             type: String = "noConfidence",
-            stake: ValueAdaOnly
+            stake: ValueAdaOnly,
+            delegators: [Delegators]? = nil
         ) {
             guard type == "noConfidence" else {
                 fatalError("Type must be 'noConfidence'")
             }
             self.type = type
             self.stake = stake
+            self.delegators = delegators
         }
     }
     

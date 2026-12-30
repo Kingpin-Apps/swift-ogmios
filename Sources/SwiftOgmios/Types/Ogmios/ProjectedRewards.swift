@@ -5,6 +5,10 @@ struct DynamicStringKey: CodingKey {
     var stringValue: String
     var intValue: Int?
     
+    init(_ value: String) {
+        self.stringValue = value
+    }
+    
     init?(stringValue: String) {
         self.stringValue = stringValue
         self.intValue = nil

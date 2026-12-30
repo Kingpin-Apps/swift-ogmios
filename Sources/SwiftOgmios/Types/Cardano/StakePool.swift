@@ -14,6 +14,15 @@ public struct StakePoolId: StringCallable {
     }
 }
 
+/// Without this a dictionary keyed by pool is written as an array.
+extension StakePoolId: CodingKeyRepresentable {
+    public var codingKey: any CodingKey { DynamicStringKey(value) }
+    
+    public init?(codingKey: some CodingKey) {
+        try? self.init(codingKey.stringValue)
+    }
+}
+
 /// Complete stake pool information including parameters and metadata
 public struct StakePool: JSONSerializable {
     /// The stake pool identifier

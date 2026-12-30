@@ -34,8 +34,19 @@ public struct ProtocolParameters: JSONSerializable {
     /// Maximum transaction size in bytes
     public let maxTransactionSize: NumberOfBytes?
     
-    /// Maximum size of reference scripts in bytes
-    public let maxReferenceScriptsSize: NumberOfBytes?
+    /// Maximum size of the reference scripts of one transaction in bytes, whatever the version of Ogmios calls it
+    public var maxReferenceScriptsSize: NumberOfBytes? {
+        maxReferenceScriptsSizePerTransaction ?? maxReferenceScriptsSizeBeforeOgmios7
+    }
+    
+    /// The name since Ogmios 7
+    let maxReferenceScriptsSizePerTransaction: NumberOfBytes?
+    
+    /// The name until Ogmios 6
+    let maxReferenceScriptsSizeBeforeOgmios7: NumberOfBytes?
+    
+    /// Maximum size of the reference scripts of one block in bytes (from the Dijkstra era on)
+    public let maxReferenceScriptsSizePerBlock: NumberOfBytes?
     
     /// Maximum value size in bytes
     public let maxValueSize: NumberOfBytes?
@@ -129,6 +140,47 @@ public struct ProtocolParameters: JSONSerializable {
     /// Current protocol version
     public let version: ProtocolVersion
     
+    
+    private enum CodingKeys: String, CodingKey {
+        case minFeeCoefficient
+        case minFeeConstant
+        case minFeeReferenceScripts
+        case minUtxoDepositCoefficient
+        case minUtxoDepositConstant
+        case maxBlockBodySize
+        case maxBlockHeaderSize
+        case maxTransactionSize
+        case maxReferenceScriptsSizePerTransaction
+        case maxReferenceScriptsSizeBeforeOgmios7 = "maxReferenceScriptsSize"
+        case maxReferenceScriptsSizePerBlock
+        case maxValueSize
+        case extraEntropy
+        case stakeCredentialDeposit
+        case stakePoolDeposit
+        case stakePoolRetirementEpochBound
+        case stakePoolPledgeInfluence
+        case minStakePoolCost
+        case desiredNumberOfStakePools
+        case federatedBlockProductionRatio
+        case monetaryExpansion
+        case treasuryExpansion
+        case collateralPercentage
+        case maxCollateralInputs
+        case plutusCostModels
+        case scriptExecutionPrices
+        case maxExecutionUnitsPerTransaction
+        case maxExecutionUnitsPerBlock
+        case stakePoolVotingThresholds
+        case constitutionalCommitteeMinSize
+        case constitutionalCommitteeMaxTermLength
+        case governanceActionLifetime
+        case governanceActionDeposit
+        case delegateRepresentativeVotingThresholds
+        case delegateRepresentativeDeposit
+        case delegateRepresentativeMaxIdleTime
+        case version
+    }
+    
     // MARK: - Initialization
     
     public init(
@@ -141,6 +193,7 @@ public struct ProtocolParameters: JSONSerializable {
         maxBlockHeaderSize: NumberOfBytes,
         maxTransactionSize: NumberOfBytes? = nil,
         maxReferenceScriptsSize: NumberOfBytes? = nil,
+        maxReferenceScriptsSizePerBlock: NumberOfBytes? = nil,
         maxValueSize: NumberOfBytes? = nil,
         extraEntropy: Nonce? = nil,
         stakeCredentialDeposit: ValueAdaOnly,
@@ -176,7 +229,9 @@ public struct ProtocolParameters: JSONSerializable {
         self.maxBlockBodySize = maxBlockBodySize
         self.maxBlockHeaderSize = maxBlockHeaderSize
         self.maxTransactionSize = maxTransactionSize
-        self.maxReferenceScriptsSize = maxReferenceScriptsSize
+        self.maxReferenceScriptsSizePerTransaction = maxReferenceScriptsSize
+        self.maxReferenceScriptsSizeBeforeOgmios7 = nil
+        self.maxReferenceScriptsSizePerBlock = maxReferenceScriptsSizePerBlock
         self.maxValueSize = maxValueSize
         self.extraEntropy = extraEntropy
         self.stakeCredentialDeposit = stakeCredentialDeposit

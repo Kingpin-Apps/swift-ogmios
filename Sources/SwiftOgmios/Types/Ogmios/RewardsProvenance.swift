@@ -13,7 +13,7 @@ import Foundation
 /// Details about rewards calculation for the ongoing epoch.
 /// Contains comprehensive information about stake distribution, rewards calculation,
 /// and individual stake pool performance data.
-public struct RewardsProvenance: Codable, Sendable {
+public struct RewardsProvenance: JSONSerializable {
     /// Total stake in the system (active + inactive)
     public let totalStake: ValueAdaOnly
     
@@ -113,7 +113,7 @@ public struct RewardsProvenance: Codable, Sendable {
 }
 
 /// Rewards provenance information for a specific stake pool
-public struct StakePoolRewardsProvenance: Codable, Sendable {
+public struct StakePoolRewardsProvenance: JSONSerializable {
     /// The pool's stake relative to total active stake
     public let relativeStake: Ratio
     
@@ -145,7 +145,7 @@ public struct StakePoolRewardsProvenance: Codable, Sendable {
 }
 
 /// Information about a delegator within a stake pool's rewards calculation
-public struct Delegator: Codable, Sendable {
+public struct Delegator: JSONSerializable {
     /// Origin of the delegator's stake credential
     public let from: CredentialOrigin
     

@@ -258,9 +258,9 @@ print("Epoch: \(epochResponse.result), ID: \(epochResponse.id!)")
 | `operationalCertificates` | Pool operational certificate counters | ✅ |
 | `projectedRewards` | Projected rewards for stake pools | ✅ |
 | `protocolParameters` | Current protocol parameters | ✅ |
-| `proposedProtocolParameters` | Proposed protocol parameter updates | ✅ |
+| `proposedProtocolParameters` | Proposed protocol parameter updates (removed in Ogmios 6.14) | Deprecated |
 | `rewardAccountSummaries` | Stake account summaries and rewards | ✅ |
-| `rewardsProvenance` | Rewards provenance (deprecated, use stakePoolsPerformances) | ✅ |
+| `rewardsProvenance` | Intermediate results of the rewards calculation (Ogmios 6.13 or later) | ✅ |
 | `stakePools` | Stake pool information | ✅ |
 | `stakePoolsPerformances` | Pool performance metrics | ✅ |
 | `tip` | Current ledger tip | ✅ |

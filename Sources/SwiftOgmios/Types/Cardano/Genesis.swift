@@ -140,10 +140,7 @@ public struct GenesisStakePools: JSONSerializable {
 }
 
 /// Byron protocol parameters
-public struct ByronProtocolParameters: JSONSerializable {
-    // Byron-specific parameters - for now keeping it flexible
-    // The actual JSON response has many Byron-specific fields
-}
+public typealias ByronProtocolParameters = BootstrapProtocolParameters
 
 
 /// Alonzo updatable parameters
@@ -174,6 +171,10 @@ public struct ConwayUpdatableParameters: JSONSerializable {
     public let delegateRepresentativeVotingThresholds: SwiftOgmios.DelegateRepresentativeVotingThresholds
     public let delegateRepresentativeDeposit: ValueAdaOnly // As ADA value object
     public let delegateRepresentativeMaxIdleTime: UInt64
+    /// From Ogmios 7 on.
+    public let plutusCostModels: [String: [Int64]]?
+    /// From Ogmios 7 on.
+    public let minFeeReferenceScripts: MinFeeReferenceScripts?
 }
 
 // MARK: - Missing Type Aliases for Genesis-specific contexts

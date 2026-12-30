@@ -80,7 +80,7 @@ public struct Transaction: Codable, Sendable, Equatable, Hashable {
     public let totalCollateral: ValueAdaOnly?
     /// Return output for collateral
     public let collateralReturn: TransactionOutput?
-    /// Array of transaction outputs - REQUIRED
+    /// Array of transaction outputs. Empty when Ogmios leaves it out, as it does for a transaction without outputs.
     public let outputs: [TransactionOutput]
     /// Certificates involved in this transaction
     public let certificates: [Certificate]?
@@ -118,6 +118,36 @@ public struct Transaction: Codable, Sendable, Equatable, Hashable {
     public let treasury: Treasury?
     /// The raw serialized (CBOR) transaction, as found on-chain. Use --include-transaction-cbor to ALWAYS include the 'cbor' field. Omitted otherwise.
     public let cbor: String?
+    
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(TransactionId.self, forKey: .id)
+        spends = try container.decode(InputSource.self, forKey: .spends)
+        inputs = try container.decode([TransactionOutputReference].self, forKey: .inputs)
+        references = try container.decodeIfPresent([TransactionOutputReference].self, forKey: .references)
+        collaterals = try container.decodeIfPresent([TransactionOutputReference].self, forKey: .collaterals)
+        totalCollateral = try container.decodeIfPresent(ValueAdaOnly.self, forKey: .totalCollateral)
+        collateralReturn = try container.decodeIfPresent(TransactionOutput.self, forKey: .collateralReturn)
+        outputs = try container.decodeIfPresent([TransactionOutput].self, forKey: .outputs) ?? []
+        certificates = try container.decodeIfPresent([Certificate].self, forKey: .certificates)
+        withdrawals = try container.decodeIfPresent(Withdrawals.self, forKey: .withdrawals)
+        fee = try container.decodeIfPresent(ValueAdaOnly.self, forKey: .fee)
+        validityInterval = try container.decodeIfPresent(ValidityInterval.self, forKey: .validityInterval)
+        mint = try container.decodeIfPresent(Assets.self, forKey: .mint)
+        network = try container.decodeIfPresent(Network.self, forKey: .network)
+        scriptIntegrityHash = try container.decodeIfPresent(DigestBlake2b256.self, forKey: .scriptIntegrityHash)
+        requiredExtraSignatories = try container.decodeIfPresent([DigestBlake2b224].self, forKey: .requiredExtraSignatories)
+        requiredExtraScripts = try container.decodeIfPresent([DigestBlake2b224].self, forKey: .requiredExtraScripts)
+        proposals = try container.decodeIfPresent([GovernanceProposal].self, forKey: .proposals)
+        votes = try container.decodeIfPresent([GovernanceVote].self, forKey: .votes)
+        metadata = try container.decodeIfPresent(Metadata.self, forKey: .metadata)
+        signatories = try container.decode([Signatory].self, forKey: .signatories)
+        scripts = try container.decodeIfPresent([String: Script].self, forKey: .scripts)
+        datums = try container.decodeIfPresent([String: Datum].self, forKey: .datums)
+        redeemers = try container.decodeIfPresent([Redeemer].self, forKey: .redeemers)
+        treasury = try container.decodeIfPresent(Treasury.self, forKey: .treasury)
+        cbor = try container.decodeIfPresent(String.self, forKey: .cbor)
+    }
     
     public init(
         id: TransactionId,

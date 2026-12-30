@@ -24,15 +24,17 @@ public struct NextTransaction {
             self.id = id
             self.method = NextTransaction.method
             self.jsonrpc = NextTransaction.jsonrpc
-            self.params = params
+            // Ogmios refuses this request without `params`, although its schema calls them optional.
+            self.params = params ?? Params(fields: nil)
         }
     }
     
     // MARK: - Params
     public struct Params: JSONSerializable {
-        public let fields: String
+        /// `"all"` for whole transactions, `nil` for their ids only.
+        public let fields: String?
         
-        public init(fields: String = "all") {
+        public init(fields: String? = "all") {
             self.fields = fields
         }
     }

@@ -1244,108 +1244,108 @@ let rewardsProvenance = """
     "jsonrpc": "2.0",
     "method": "queryLedgerState/rewardsProvenance",
     "result": {
-        "desiredNumberOfStakePools": 500,
-        "stakePoolPledgeInfluence": "3/10",
-        "totalRewardsInEpoch": {
+        "totalStake": {
             "ada": {
-                "lovelace": 13695546392205
+                "lovelace": 37786682394940947
             }
         },
-        "activeStakeInEpoch": {
+        "activeStake": {
             "ada": {
-                "lovelace": 950528788771851
+                "lovelace": 1770439360831284
             }
         },
-        "totalStakeInEpoch": {
+        "fees": {
             "ada": {
-                "lovelace": 36069364086442721
+                "lovelace": 682870166
             }
         },
+        "incentives": {
+            "ada": {
+                "lovelace": 16455380786540
+            }
+        },
+        "treasuryTax": {
+            "ada": {
+                "lovelace": 3291212731341
+            }
+        },
+        "totalRewards": {
+            "ada": {
+                "lovelace": 16456063656706
+            }
+        },
+        "efficiency": "73/96",
         "stakePools": {
-            "pool1qqa8tkycj4zck4sy7n8mqr22x5g7tvm8hnp9st95wmuvvtw28th": {
-                "id": "pool1qqa8tkycj4zck4sy7n8mqr22x5g7tvm8hnp9st95wmuvvtw28th",
-                "stake": {
+            "pool12yrhvezsrqxlafahf02ka28a4a3qxgcgkylku4vqjg385jh60wa": {
+                "relativeStake": "70346629637443/37786682394940947",
+                "blocksMade": 177,
+                "totalRewards": {
                     "ada": {
-                        "lovelace": 13492420330
+                        "lovelace": 25666797016
                     }
                 },
-                "ownerStake": {
+                "leaderReward": {
                     "ada": {
-                        "lovelace": 2497634194
+                        "lovelace": 25666797016
                     }
                 },
-                "approximatePerformance": 0.885,
-                "parameters": {
-                    "cost": {
-                        "ada": {
-                            "lovelace": 340000000
+                "delegators": [
+                    {
+                        "from": "verificationKey",
+                        "credential": "00ce170a296cc19c7c28e696b43098e24f6f317819bd9664086b9621",
+                        "stake": {
+                            "ada": {
+                                "lovelace": 7965463
+                            }
                         }
                     },
-                    "margin": "0/1",
-                    "pledge": {
-                        "ada": {
-                            "lovelace": 500000000
+                    {
+                        "from": "verificationKey",
+                        "credential": "185fff1f32d0681c569cb9829004acf909ee681564154845f0c4b00d",
+                        "stake": {
+                            "ada": {
+                                "lovelace": 1000014603080
+                            }
                         }
                     }
-                }
+                ]
             },
-            "pool1qzq896ke4meh0tn9fl0dcnvtn2rzdz75lk3h8nmsuew8z5uln7r": {
-                "id": "pool1qzq896ke4meh0tn9fl0dcnvtn2rzdz75lk3h8nmsuew8z5uln7r",
-                "stake": {
+            "pool13yccxnmfdp9l4j655s07aetwg7aa0p4pfjddrr2xlzedq2pv222": {
+                "relativeStake": "1131429613334/37786682394940947",
+                "blocksMade": 8,
+                "totalRewards": {
                     "ada": {
-                        "lovelace": 1997639694
+                        "lovelace": 1155498800
                     }
                 },
-                "ownerStake": {
+                "leaderReward": {
                     "ada": {
-                        "lovelace": 1997639694
+                        "lovelace": 557170425
                     }
                 },
-                "approximatePerformance": 0.885,
-                "parameters": {
-                    "cost": {
-                        "ada": {
-                            "lovelace": 170000000
+                "delegators": [
+                    {
+                        "from": "verificationKey",
+                        "credential": "015127e6ec28921b75bb7e5d2e8c18bff4d87a79645ec6d6119abf5e",
+                        "stake": {
+                            "ada": {
+                                "lovelace": 98679529176
+                            }
                         }
                     },
-                    "margin": "1/100",
-                    "pledge": {
-                        "ada": {
-                            "lovelace": 1000000000
+                    {
+                        "from": "verificationKey",
+                        "credential": "10121ad931c62844f6132fa0c5c28d8bbd0c94ab3e78e55b10465993",
+                        "stake": {
+                            "ada": {
+                                "lovelace": 1032750084158
+                            }
                         }
                     }
-                }
-            },
-            "pool1lleyxf5xxaxg633c2thh5ttjrf4qxrm3cqaw53kmp7e5q2nlg38": {
-                "id": "pool1lleyxf5xxaxg633c2thh5ttjrf4qxrm3cqaw53kmp7e5q2nlg38",
-                "stake": {
-                    "ada": {
-                        "lovelace": 10002942939
-                    }
-                },
-                "ownerStake": {
-                    "ada": {
-                        "lovelace": 10000000000
-                    }
-                },
-                "approximatePerformance": 0.885,
-                "parameters": {
-                    "cost": {
-                        "ada": {
-                            "lovelace": 340000000
-                        }
-                    },
-                    "margin": "3/10",
-                    "pledge": {
-                        "ada": {
-                            "lovelace": 100000000000
-                        }
-                    }
-                }
+                ]
             }
         }
-    },
-    "id": null
+    }
 }
 """.data(using: .utf8)!
 

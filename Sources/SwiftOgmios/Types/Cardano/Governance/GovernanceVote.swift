@@ -36,12 +36,13 @@ public enum GovernanceVoter: JSONSerializable {
     public struct GenesisDelegate: JSONSerializable {
         public let role: String
         public let id: DigestBlake2b224
-        public let from: CredentialOrigin
+        /// Ogmios leaves this out, although its schema requires it.
+        public let from: CredentialOrigin?
         
         public init(
             role: String = "genesisDelegate",
             id: DigestBlake2b224,
-            from: CredentialOrigin
+            from: CredentialOrigin? = nil
         ) {
             guard role == "genesisDelegate" else {
                 fatalError("Type must be 'genesisDelegate'")

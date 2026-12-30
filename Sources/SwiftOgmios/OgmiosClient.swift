@@ -809,6 +809,7 @@ extension OgmiosClient {
             return QueryLedgerStateProtocolParameters(client: self.client)
         }
         
+        @available(*, deprecated, message: "Ogmios 6.14 removed this query, and refuses it")
         public var proposedProtocolParameters: QueryLedgerStateProposedProtocolParameters {
             return QueryLedgerStateProposedProtocolParameters(client: self.client)
         }
@@ -817,7 +818,6 @@ extension OgmiosClient {
             return QueryLedgerStateRewardAccountSummaries(client: self.client)
         }
         
-        @available(*, deprecated, renamed: "stakePoolsPerformances", message: "Renamed to stakePoolsPerformances in Ogmios v6.13.0")
         public var rewardsProvenance: QueryLedgerStateRewardsProvenance {
             return QueryLedgerStateRewardsProvenance(client: self.client)
         }

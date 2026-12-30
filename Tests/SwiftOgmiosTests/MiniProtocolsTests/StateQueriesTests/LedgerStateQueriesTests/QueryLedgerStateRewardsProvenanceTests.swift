@@ -24,13 +24,11 @@ import Testing
             id: JSONRPCId.generateNextNanoId()
         )
     
-    #expect(rewardsProvenanceHTTP.result.desiredNumberOfStakePools == 500)
-    #expect(rewardsProvenanceHTTP.result.stakePoolPledgeInfluence.value == "3/10")
-    #expect(rewardsProvenanceHTTP.result.stakePools.count == 3)
-    
-    #expect(rewardsProvenanceWS.result.desiredNumberOfStakePools == 500)
-    #expect(rewardsProvenanceWS.result.stakePoolPledgeInfluence.value == "3/10")
-    #expect(rewardsProvenanceWS.result.stakePools.count == 3)
+    for result in [rewardsProvenanceHTTP.result, rewardsProvenanceWS.result] {
+        #expect(result.efficiency.value == "73/96")
+        #expect(result.stakePools.count == 2)
+        let pool = try #require(result.stakePools[StakePoolId("pool12yrhvezsrqxlafahf02ka28a4a3qxgcgkylku4vqjg385jh60wa")])
+        #expect(pool.blocksMade == 177)
+        #expect(pool.delegators.count == 2)
+    }
 }
-
-

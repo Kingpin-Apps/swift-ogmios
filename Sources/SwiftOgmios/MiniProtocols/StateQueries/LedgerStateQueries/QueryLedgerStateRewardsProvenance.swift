@@ -2,7 +2,7 @@ import Foundation
 import Logging
 
 
-/// Query details about rewards calculation for the ongoing epoch.
+/// Query details about rewards calculation for the ongoing epoch. Needs Ogmios 6.13 or later.
 public struct QueryLedgerStateRewardsProvenance {
     private let client: OgmiosClient
     
@@ -32,10 +32,10 @@ public struct QueryLedgerStateRewardsProvenance {
     public struct Response: JSONRPCResponse {
         public let jsonrpc: String
         public let method: String
-        public let result: StakePoolsPerformances
+        public let result: RewardsProvenance
         public let id: JSONRPCId?
         
-        init(result: StakePoolsPerformances, id: JSONRPCId? = nil) {
+        init(result: RewardsProvenance, id: JSONRPCId? = nil) {
             self.result = result
             self.id = id
             self.method = QueryLedgerStateRewardsProvenance.method
@@ -44,7 +44,7 @@ public struct QueryLedgerStateRewardsProvenance {
     }
     
     // MARK: - Public Methods
-    public func result(id: JSONRPCId? = nil) async throws -> StakePoolsPerformances {
+    public func result(id: JSONRPCId? = nil) async throws -> RewardsProvenance {
         let response = try await self.execute(id: id)
         return response.result
     }

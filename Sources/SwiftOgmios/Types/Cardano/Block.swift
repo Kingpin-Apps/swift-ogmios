@@ -371,14 +371,28 @@ public struct BootstrapProtocolUpdate: JSONSerializable {
 
 /// Bootstrap vote (Byron era)
 public struct BootstrapVote: JSONSerializable {
-    // Implementation depends on Byron era voting structure
-    // This is a simplified version
-    public let voter: String
-    public let decision: Bool
+    public let voter: Voter
+    public let proposal: Proposal
     
-    public init(voter: String, decision: Bool) {
+    public struct Voter: JSONSerializable {
+        public let verificationKey: ExtendedVerificationKey
+        
+        public init(verificationKey: ExtendedVerificationKey) {
+            self.verificationKey = verificationKey
+        }
+    }
+    
+    public struct Proposal: JSONSerializable {
+        public let id: DigestBlake2b256
+        
+        public init(id: DigestBlake2b256) {
+            self.id = id
+        }
+    }
+    
+    public init(voter: Voter, proposal: Proposal) {
         self.voter = voter
-        self.decision = decision
+        self.proposal = proposal
     }
 }
 
