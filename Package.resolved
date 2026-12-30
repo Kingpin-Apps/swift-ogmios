@@ -1,5 +1,5 @@
 {
-  "originHash" : "7366ec9c4f54b667642ad8285fd8773489ebe9a3f00e3c041c0e6f53b1098cb7",
+  "originHash" : "85d57d5de72e07176cdfa3c58e66f508f5db88f34aa291cbe1364a13a3bd759d",
   "pins" : [
     {
       "identity" : "base32",
@@ -78,8 +78,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Kingpin-Apps/swift-base58.git",
       "state" : {
-        "revision" : "009c0635973723323ca04f30a1323e03d5952bd2",
-        "version" : "0.1.5"
+        "revision" : "93101beaf45fedae450d78f6413bf0d2362691ab",
+        "version" : "0.2.0"
       }
     },
     {
@@ -87,8 +87,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Kingpin-Apps/swift-cardano-core.git",
       "state" : {
-        "revision" : "1ad20e350f83f3bc6bb7c4e90e1966e554a433c3",
-        "version" : "0.10.2"
+        "revision" : "6262a7cc44dcb74575a426abe44b5c0e157cb42b",
+        "version" : "0.12.1"
       }
     },
     {
@@ -96,8 +96,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Kingpin-Apps/swift-cbor-codable.git",
       "state" : {
-        "revision" : "033d1cc3b0a055f28a65d4301d6aa751ec06fbd2",
-        "version" : "0.5.0"
+        "revision" : "69ba1b0ec649e3f8e4b52f5dc6ce77ddc6178285",
+        "version" : "0.6.0"
       }
     },
     {
@@ -159,8 +159,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Kingpin-Apps/swift-kes.git",
       "state" : {
-        "revision" : "fefaa18a5351ef85fc911a8c9bde75e5d6e86869",
-        "version" : "1.0.3"
+        "revision" : "bfaae44b62c3a605950522c52cabfe8de068591d",
+        "version" : "1.0.5"
       }
     },
     {
@@ -177,8 +177,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Kingpin-Apps/swift-mnemonic.git",
       "state" : {
-        "revision" : "97ac7a4a2dc7ef329fe0fb8d6e3e3400fedafbc4",
-        "version" : "0.2.7"
+        "revision" : "90b010176b489996a6169ea610723fa9228ec7ce",
+        "version" : "0.3.0"
       }
     },
     {
@@ -186,8 +186,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Kingpin-Apps/swift-nacl.git",
       "state" : {
-        "revision" : "32aac9e9f00f362a359b198bc76eae4fa95f329f",
-        "version" : "1.1.0"
+        "revision" : "be05b4970ec37295f9a0605ae57a927a37b4feaf",
+        "version" : "2.0.0"
       }
     },
     {

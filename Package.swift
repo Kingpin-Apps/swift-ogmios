@@ -17,7 +17,7 @@ let package = Package(
             targets: ["SwiftOgmios"])
     ],
     dependencies: [
-        .package(url: "https://github.com/Kingpin-Apps/swift-cardano-core.git", from: "0.10.2"),
+        .package(url: "https://github.com/Kingpin-Apps/swift-cardano-core.git", from: "0.12.1"),
         .package(url: "https://github.com/vapor/websocket-kit.git", from: "2.16.2"),
         // Already part of the graph through websocket-kit; named because they are imported here.
         .package(url: "https://github.com/apple/swift-log.git", from: "1.6.0"),
